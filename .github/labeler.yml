@@ -1,0 +1,42 @@
+# Configuration pour l'auto-labeling des PRs
+
+# GrilleTV Pro V4
+'grilletv-backend':
+  - GrilleTV_Pro_V4/backend/**/*
+'grilletv-frontend':
+  - GrilleTV_Pro_V4/frontend/**/*
+
+# Sunu Live Platform
+'sunu-live-api':
+  - sunu-live-platform/api/**/*
+'sunu-live-admin-ui':
+  - sunu-live-platform/admin-ui/**/*
+'sunu-live-infra':
+  - sunu-live-platform/docker-compose.yml
+  - sunu-live-platform/mediamtx.yml
+  - sunu-live-platform/nginx/**/*
+
+# Types de changements
+'documentation':
+  - '**/*.md'
+  - '**/README.md'
+  - '**/docs/**/*'
+
+'configuration':
+  - '**/.github/**/*'
+  - '**/package.json'
+  - '**/tsconfig.json'
+  - '**/vite.config.ts'
+  - '**/tailwind.config.js'
+
+'tests':
+  - '**/*.test.ts'
+  - '**/*.test.tsx'
+  - '**/*.spec.ts'
+  - '**/__tests__/**/*'
+
+'security':
+  - '**/.env.example'
+  - '**/package-lock.json'
+  - '**/yarn.lock'
+

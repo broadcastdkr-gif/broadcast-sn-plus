@@ -1,0 +1,36 @@
+name: Mark Stale Issues and PRs
+
+on:
+  schedule:
+    - cron: '0 0 * * 0' # Tous les dimanches à minuit
+  workflow_dispatch:
+
+jobs:
+  stale:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - uses: actions/stale@v9
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+          
+          # Issues
+          stale-issue-message: 'Cette issue est inactive depuis 60 jours. Elle sera automatiquement fermée dans 7 jours si aucune activité.'
+          close-issue-message: 'Cette issue a été fermée automatiquement car elle est inactive depuis plus de 67 jours.'
+          days-before-issue-stale: 60
+          days-before-issue-close: 7
+          
+          # Pull Requests
+          stale-pr-message: 'Cette PR est inactive depuis 30 jours. Elle sera automatiquement fermée dans 7 jours si aucune activité.'
+          close-pr-message: 'Cette PR a été fermée automatiquement car elle est inactive depuis plus de 37 jours.'
+          days-before-pr-stale: 30
+          days-before-pr-close: 7
+          
+          # Exceptions
+          exempt-issue-labels: 'pinned,security,bug,enhancement'
+          exempt-pr-labels: 'pinned,security,work-in-progress'
+          
+          # Labels
+          stale-issue-label: 'stale'
+          stale-pr-label: 'stale'
+
