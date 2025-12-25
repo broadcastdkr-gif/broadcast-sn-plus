@@ -207,26 +207,48 @@ export async function saveProgram(program: any) {
     }
   })
 
+  console.error('[STORE] 🔍 Vérification programme existant:', program.id)
   const existing = await prisma.program.findUnique({ where: { id: program.id } })
 
   if (existing) {
+    console.error('[STORE] 🔄 Mise à jour programme existant:', program.id)
     return prisma.program.update({
       where: { id: program.id },
       data: updateData
     })
   } else {
-    return prisma.program.create({
-      data: {
-        id: program.id,
-        ...updateData,
-        grid: {
-          connect: { id: program.gridId }
-        },
-        creator: {
-          connect: { id: program.createdBy }
+    console.error('[STORE] ➕ Création nouveau programme:', JSON.stringify({
+      id: program.id,
+      title: updateData.title,
+      gridId: program.gridId,
+      createdBy: program.createdBy,
+      startTime: updateData.startTime,
+      endTime: updateData.endTime,
+      days: updateData.days
+    }))
+    try {
+      const created = await prisma.program.create({
+        data: {
+          id: program.id,
+          ...updateData,
+          grid: {
+            connect: { id: program.gridId }
+          },
+          creator: {
+            connect: { id: program.createdBy }
+          }
         }
-      }
-    })
+      })
+      console.error('[STORE] ✅ Programme créé avec succès dans Prisma:', created.id)
+      return created
+    } catch (error: any) {
+      console.error('[STORE] ❌ Erreur Prisma lors de la création:', JSON.stringify({
+        message: error.message,
+        code: error.code,
+        meta: error.meta
+      }))
+      throw error
+    }
   }
 }
 

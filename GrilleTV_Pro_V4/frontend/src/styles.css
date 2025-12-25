@@ -3,6 +3,10 @@
 @tailwind utilities;
 
 /* ===================================
+   🎛️ MODE UI RÉGIE ON AIR
+   =================================== */
+
+/* ===================================
    ✨ ANIMATIONS MODERNES
    =================================== */
 @keyframes fadeIn {
@@ -943,4 +947,97 @@ body {
     overflow-x: auto;
     padding-bottom: 30px;
   }
+}
+
+/* ===================================
+   🎛️ MODE UI RÉGIE ON AIR
+   Styles optimisés pour régie live
+   =================================== */
+
+/* Mode RÉGIE : Contraste élevé, lisibilité maximale */
+body[data-ui-mode="REGIE"] {
+  --regie-bg: #ffffff;
+  --regie-text: #000000;
+  --regie-border: #333333;
+  --regie-onair-bg: #ff0000;
+  --regie-onair-text: #ffffff;
+  --regie-time-size: 16px;
+  --regie-title-size: 15px;
+}
+
+body[data-ui-mode="REGIE"].dark {
+  --regie-bg: #0a0a0a;
+  --regie-text: #ffffff;
+  --regie-border: #ffffff;
+  --regie-onair-bg: #ff0000;
+  --regie-onair-text: #ffffff;
+}
+
+/* Horaires en police monospace, taille augmentée */
+body[data-ui-mode="REGIE"] .regie-time {
+  font-family: 'Courier New', 'Monaco', 'Menlo', monospace !important;
+  font-size: var(--regie-time-size) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.05em;
+  color: var(--regie-text) !important;
+}
+
+/* Titres de programmes plus grands */
+body[data-ui-mode="REGIE"] .regie-title {
+  font-size: var(--regie-title-size) !important;
+  font-weight: 600 !important;
+  line-height: 1.4 !important;
+}
+
+/* Programme ON AIR : mise en évidence maximale */
+body[data-ui-mode="REGIE"] .program-onair {
+  background: var(--regie-onair-bg) !important;
+  color: var(--regie-onair-text) !important;
+  border: 3px solid var(--regie-onair-text) !important;
+  box-shadow: 0 0 20px rgba(255, 0, 0, 0.5) !important;
+  animation: regie-pulse 2s ease-in-out infinite !important;
+  z-index: 1000 !important;
+}
+
+@keyframes regie-pulse {
+  0%, 100% {
+    box-shadow: 0 0 20px rgba(255, 0, 0, 0.5);
+  }
+  50% {
+    box-shadow: 0 0 30px rgba(255, 0, 0, 0.8);
+  }
+}
+
+/* Désactivation des actions non critiques en mode RÉGIE */
+body[data-ui-mode="REGIE"] .action-non-critical {
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+/* Scroll automatique vers le programme ON AIR */
+body[data-ui-mode="REGIE"] .program-onair {
+  scroll-margin: 100px;
+}
+
+/* Amélioration du contraste général */
+body[data-ui-mode="REGIE"] .week-agenda-modern {
+  background: var(--regie-bg) !important;
+  color: var(--regie-text) !important;
+}
+
+body[data-ui-mode="REGIE"] .week-agenda-modern * {
+  border-color: var(--regie-border) !important;
+}
+
+/* Mode DIRECTION : Statistiques visibles */
+body[data-ui-mode="DIRECTION"] .stats-panel {
+  display: block !important;
+}
+
+body[data-ui-mode="DIRECTION"] .stats-item {
+  font-size: 14px;
+  padding: 8px;
+  background: rgba(59, 130, 246, 0.1);
+  border-radius: 4px;
+  margin: 4px 0;
 }

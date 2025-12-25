@@ -22,6 +22,7 @@ import { asyncHandler } from './middleware/errorHandler.js';
 import { validateCreateGrid, validateUpdateGrid, validateGridIdParam, validateCreateProgram, validateUpdateProgram, validateProgramStatus, validateCreateIncident, validateCreateDeviation, validateCreateAdLog, validateCreateShiftLog, validateCreateNotificationRule, handleValidationErrors } from './middleware/validation.js';
 import { parsePagination, createPaginatedResult, getSkip } from './lib/pagination.js';
 import { getCached, invalidateCache } from './lib/cache.js';
+import { calculateOnAirStatusForPrograms, mapOpStatusToFrontend } from './lib/onAirCalculator.js';
 // Helper pour valider les paramètres
 function requireParam(param, name) {
     if (!param) {
@@ -340,11 +341,34 @@ router.get('/grids/:gridId/programs', generalLimiter, ensureAuth, requirePermiss
     const cacheKey = `programs:grid:${requireParam(req.params.gridId, "ID de grille")}:page:${pagination.page}:limit:${pagination.limit}`;
     const result = await getCached(cacheKey, async () => {
         const programs = await store.getPrograms(requireParam(req.params.gridId, "ID de grille"));
+        // Calculer automatiquement le statut ON_AIR pour chaque programme
+        const programsWithOnAir = calculateOnAirStatusForPrograms(programs.map((p) => ({
+            startTime: p.startTime,
+            endTime: p.endTime,
+            days: p.days,
+            opStatus: p.opStatus
+        })));
+        // Mapper les statuts Prisma vers les statuts frontend et mettre à jour
+        const programsWithCalculatedStatus = programs.map((p, index) => {
+            const calculated = programsWithOnAir[index];
+            if (!calculated) {
+                return p;
+            }
+            // Si le statut calculé est différent du statut actuel, le mettre à jour
+            // (sauf si c'est un override manuel par ADMIN - à gérer côté frontend)
+            const shouldUpdate = calculated.calculatedOpStatus !== p.opStatus;
+            return {
+                ...p,
+                opStatus: shouldUpdate ? calculated.calculatedOpStatus : p.opStatus,
+                // Ajouter le statut frontend pour compatibilité
+                opStatusFrontend: mapOpStatusToFrontend(shouldUpdate ? calculated.calculatedOpStatus : p.opStatus)
+            };
+        });
         return {
-            data: programs,
-            total: programs.length
+            data: programsWithCalculatedStatus,
+            total: programsWithCalculatedStatus.length
         };
-    }, 180 // Cache 3 minutes
+    }, 60 // Cache 1 minute (plus court pour refléter les changements ON_AIR en temps réel)
     );
     // Paginer les résultats
     const skip = getSkip(pagination.page, pagination.limit);
@@ -364,20 +388,44 @@ router.get('/programs/:id', generalLimiter, ensureAuth, requirePermission('progr
     }
 });
 router.post('/grids/:gridId/programs', generalLimiter, writeLimiter, ensureAuth, requirePermission('program', 'create'), validateCreateProgram, handleValidationErrors, asyncHandler(async (req, res) => {
+    const gridId = requireParam(req.params.gridId, "ID de grille");
+    console.log('📤 Création programme - Données reçues:', {
+        gridId,
+        title: req.body.title,
+        startTime: req.body.startTime,
+        endTime: req.body.endTime,
+        days: req.body.days,
+        daysType: typeof req.body.days?.[0],
+        userId: req.user.id
+    });
     const program = {
         id: nanoid(),
-        gridId: requireParam(req.params.gridId, "ID de grille"),
+        gridId,
         opStatus: 'DRAFT', // Utiliser DRAFT (valeur Prisma) au lieu de PLANNED
         adsRequired: false,
         createdBy: req.user.id,
         ...req.body,
     };
+    console.log('💾 Sauvegarde programme dans Prisma:', {
+        id: program.id,
+        title: program.title,
+        gridId: program.gridId
+    });
     const saved = await store.saveProgram(program);
+    console.log('✅ Programme sauvegardé avec succès:', {
+        id: saved.id,
+        title: saved.title,
+        gridId: saved.gridId
+    });
     // Audit trail
     await auditCreate('Program', saved.id, saved, getAuditContext(req));
     await notifyTelegram('PROGRAM_CREATED', { program: saved });
     // Invalider le cache des programmes
-    await invalidateCache(`programs:grid:${requireParam(req.params.gridId, "ID de grille")}:*`);
+    await invalidateCache(`programs:grid:${gridId}:*`);
+    console.log('📤 Envoi réponse au frontend:', {
+        id: saved.id,
+        title: saved.title
+    });
     res.json(saved);
 }));
 router.put('/programs/:id', generalLimiter, writeLimiter, ensureAuth, requireAnyPermission([

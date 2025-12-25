@@ -482,11 +482,11 @@ const ProgramFormModern: React.FC<ProgramFormModernProps> = ({
             <select
               value={form.typeDiffusion === 'Replay' ? 'Rediffusion' : form.typeDiffusion}
               onChange={(e) => {
-                // Normaliser Replay vers Rediffusion
+                    // Normaliser Replay vers Rediffusion
                 const normalizedType = e.target.value === 'Rediffusion' ? 'Rediffusion' : e.target.value
-                setField('typeDiffusion', normalizedType)
-              }}
-              className={cn(
+                    setField('typeDiffusion', normalizedType)
+                  }}
+                  className={cn(
                 'w-full px-3 py-2 pr-10 rounded-lg border-2 text-xs font-medium transition-all duration-200',
                 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100',
                 'border-slate-300 dark:border-slate-600',
@@ -553,7 +553,7 @@ const ProgramFormModern: React.FC<ProgramFormModernProps> = ({
                   d="M19 9l-7 7-7-7"
                 />
               </svg>
-            </div>
+          </div>
           </div>
           {/* Aperçu du type sélectionné */}
           {form.typeDiffusion && (

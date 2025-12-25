@@ -3,7 +3,7 @@
  *
  * Utilise express-validator pour valider et nettoyer les entrées utilisateur
  */
-import { body, param, validationResult } from 'express-validator';
+import { body, param, query, validationResult } from 'express-validator';
 import { ValidationError } from '../lib/errors';
 /**
  * Middleware pour gérer les erreurs de validation
@@ -492,3 +492,4 @@ export const validateCreateNotificationRule = [
         .isInt({ min: 0, max: 1440 })
         .withMessage('throttleMin doit être entre 0 et 1440 minutes')
 ];
+//# sourceMappingURL=validation.js.map

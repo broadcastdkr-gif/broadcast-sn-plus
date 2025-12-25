@@ -21,6 +21,7 @@ import {
 import { syncToFirebaseBestEffort, type CloudSyncResult } from '../lib/firebaseSync'
 import { logoutUser } from '../hooks/useAuth'
 import { exportWeekToPdf, exportDayToPdf } from '../legacy/lib/pdf.js'
+import { useUIModeStore } from '../lib/uiModeStore'
 import { loadCategories, savePrograms, saveCategories } from '../legacy/lib/storage.js'
 import { detectConflicts, computeFreeTime } from '../legacy/lib/schedule.js'
 import toast from 'react-hot-toast'
@@ -82,6 +83,7 @@ type ViewModeV3 = "grids" | "week" | "day" | "dashboard" | "coordination" | "shi
 
 const AppModernV3: React.FC = () => {
   const { user, loading: authLoading, userRole } = useAuth()
+  const { mode: uiMode } = useUIModeStore()
 
   /**
    * Helper pour synchroniser Firebase de manière non bloquante (best effort)
@@ -200,13 +202,21 @@ const AppModernV3: React.FC = () => {
       }
       
       const apiBase = getApiBaseURL()
+      // Récupérer TOUS les programmes (pas de pagination)
+      // Utiliser un limit très élevé pour récupérer tous les programmes en une seule requête
       const response = await axios.get(`${apiBase}/v3/grids/${gridId}/programs`, {
         headers: { Authorization: `Bearer ${token}` },
+        params: {
+          page: 1,
+          limit: 1000 // Limite élevée pour récupérer tous les programmes
+        },
         timeout: 30000, // 30 secondes
       })
       
       // L'API retourne des données paginées : { data: [...], total: number, page: number, limit: number }
       const programsData = Array.isArray(response.data) ? response.data : (response.data?.data || [])
+      
+      console.log(`📥 Programmes reçus: ${programsData.length} sur ${response.data?.pagination?.total || '?'} total`)
       
       // Convertir les programmes V3 en format compatible
       const converted: Program[] = programsData.map((p: any) => {
@@ -246,7 +256,24 @@ const AppModernV3: React.FC = () => {
       
       // Toujours mettre à jour avec les données du backend (source de vérité)
       // La comparaison précédente pouvait empêcher la mise à jour si Firebase avait chargé des données obsolètes
+      console.log(`📥 ${converted.length} programme(s) chargé(s) depuis PostgreSQL`)
       setPrograms(converted)
+      
+      // Synchroniser automatiquement tous les programmes vers Firebase après chargement
+      // Cela garantit que tous les programmes existants sont aussi dans Firebase
+      if (converted.length > 0) {
+        console.log('🔄 Synchronisation de tous les programmes vers Firebase...')
+        syncToFirebaseBestEffort(converted).then((result) => {
+          if (result.success) {
+            console.log(`✅ ${result.count || converted.length} programme(s) synchronisé(s) vers Firebase`)
+          } else {
+            console.log(`⚠️ Synchronisation Firebase échouée: ${result.reason}`)
+          }
+        }).catch(() => {
+          // Ignorer les erreurs Firebase - non bloquant
+        })
+      }
+      
       // Afficher le toast seulement si demandé explicitement
       if (showToast) {
         toast.success(`${converted.length} programme(s) chargé(s)`)
@@ -720,12 +747,41 @@ const AppModernV3: React.FC = () => {
               daysLength: cleanProgramData.days.length
             })
             
-            const response = await axios.post(`${apiBase}/v3/grids/${currentGridId}/programs`, {
+            const url = `${apiBase}/v3/grids/${currentGridId}/programs`
+            console.log('🌐 URL de la requête POST:', url)
+            console.log('🔑 Token présent:', !!token)
+            
+            const response = await axios.post(url, {
               ...cleanProgramData,
               // Ne pas envoyer gridId dans le body - il est dans l'URL
             }, {
-              headers: { Authorization: `Bearer ${token}` }
+              headers: { Authorization: `Bearer ${token}` },
+              validateStatus: (status) => {
+                // Ne pas rejeter pour les codes 2xx, 4xx, 5xx - on veut voir toutes les réponses
+                return status >= 200 && status < 600
+              }
             })
+            
+            console.log('📥 Réponse HTTP complète:', {
+              status: response.status,
+              statusText: response.statusText,
+              data: response.data,
+              headers: response.headers
+            })
+            
+            // Si le statut n'est pas 2xx, c'est une erreur
+            if (response.status < 200 || response.status >= 300) {
+              console.error('❌ Erreur HTTP:', response.status, response.data)
+              throw new Error(`Erreur HTTP ${response.status}: ${JSON.stringify(response.data)}`)
+            }
+            
+            // Log de débogage pour vérifier la réponse
+            console.log('✅ Réponse backend (création):', {
+              id: response.data.id,
+              title: response.data.title,
+              hasData: !!response.data
+            })
+            
             // Utiliser l'ID retourné par le backend
             p.id = response.data.id
             // Synchroniser tous les champs avec la réponse du serveur
@@ -831,8 +887,13 @@ const AppModernV3: React.FC = () => {
       setPrograms((prev) => {
         const next = [...prev]
         const i = next.findIndex((x) => x.id === cleanedProgram.id)
-        if (i >= 0) next[i] = cleanedProgram
-        else next.push(cleanedProgram)
+        if (i >= 0) {
+          next[i] = cleanedProgram
+          console.log(`✅ Programme mis à jour dans l'état local (index ${i}):`, cleanedProgram.title)
+        } else {
+          next.push(cleanedProgram)
+          console.log(`✅ Programme ajouté dans l'état local (total: ${next.length}):`, cleanedProgram.title)
+        }
         savePrograms(next)
         updatedPrograms = next // Stocker pour utilisation immédiate
         return next
@@ -845,14 +906,18 @@ const AppModernV3: React.FC = () => {
           // Ignorer les erreurs Firebase - non bloquant
         })
         
-        // Recharger immédiatement les programmes depuis PostgreSQL
+        // Ne PAS recharger immédiatement - l'état local est déjà à jour avec le nouveau programme
+        // Le rechargement automatique toutes les 30 secondes s'en chargera
+        // Cela évite d'écraser le nouveau programme avec des données potentiellement obsolètes
+        console.log('✅ Programme sauvegardé - État local mis à jour, pas de rechargement immédiat')
+        
+        // Optionnel : recharger après un délai plus long (5 secondes) pour vérifier la synchronisation
+        // mais seulement si l'utilisateur n'a pas fait d'autres modifications
         if (currentGridId) {
-          // Recharger immédiatement pour voir le nouveau programme
-          loadProgramsV3(currentGridId, false)
-          // Recharger à nouveau après un court délai pour s'assurer que tout est synchronisé
           setTimeout(() => {
+            console.log('🔄 Vérification de synchronisation (délai 5s)')
             loadProgramsV3(currentGridId, false)
-          }, 500)
+          }, 5000)
         }
       }
       
@@ -1110,8 +1175,10 @@ const AppModernV3: React.FC = () => {
   }
 
   const handleExportPDF = () => {
-    exportWeekToPdf(programs)
-    toast.success("📄 Export PDF hebdomadaire en cours...")
+    // Déterminer le mode d'export basé sur le mode UI
+    const exportMode = uiMode === 'REGIE' ? 'REGIE' : uiMode === 'DIRECTION' ? 'DIRECTION' : 'STANDARD'
+    exportWeekToPdf(programs, exportMode)
+    toast.success(`📄 Export PDF hebdomadaire (${exportMode}) en cours...`)
   }
 
   const handleExportDayPDF = async () => {
@@ -1124,9 +1191,11 @@ const AppModernV3: React.FC = () => {
         toast.error('❌ Aucun programme disponible pour l\'export')
         return
       }
-      console.log(`Export PDF journalier - Jour: ${selectedDay}, Programmes: ${programs.length}`)
-      await exportDayToPdf(programs, selectedDay)
-      toast.success(`📄 Export PDF du ${selectedDay} généré avec succès`)
+      // Déterminer le mode d'export basé sur le mode UI
+      const exportMode = uiMode === 'REGIE' ? 'REGIE' : uiMode === 'DIRECTION' ? 'DIRECTION' : 'STANDARD'
+      console.log(`Export PDF journalier - Jour: ${selectedDay}, Mode: ${exportMode}, Programmes: ${programs.length}`)
+      await exportDayToPdf(programs, selectedDay, exportMode)
+      toast.success(`📄 Export PDF du ${selectedDay} (${exportMode}) généré avec succès`)
     } catch (error) {
       console.error('Erreur export PDF journalier:', error)
       toast.error(`❌ Erreur lors de l'export PDF du ${selectedDay}: ${error instanceof Error ? error.message : 'Erreur inconnue'}`)
@@ -1139,12 +1208,15 @@ const AppModernV3: React.FC = () => {
    */
   const handleSaveCloud = async () => {
     try {
+      console.log(`🔄 Synchronisation manuelle de ${programs.length} programme(s) vers Firebase...`)
       const result = await saveProgramsToCloud(programs) as CloudSyncResult
       
       if (result?.success) {
-        toast.success(`☁️ ${result.count || 0} programme(s) sauvegardé(s) dans le cloud`)
+        console.log(`✅ ${result.count || programs.length} programme(s) synchronisé(s) vers Firebase`)
+        toast.success(`☁️ ${result.count || programs.length} programme(s) synchronisé(s) dans Firebase`)
       } else {
         const reason = result?.reason || 'UNKNOWN'
+        console.log(`⚠️ Synchronisation Firebase échouée: ${reason}`)
         
         // Messages utilisateur explicites selon le type d'erreur
         switch (reason) {

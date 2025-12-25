@@ -10,6 +10,7 @@ import {
 } from "lucide-react"
 import { cn } from "../lib/utils"
 import apiClient from "../lib/api"
+import { useUIModeStore } from "../lib/uiModeStore"
 
 interface Program {
   id: string
@@ -176,6 +177,8 @@ const WeekAgendaModern: React.FC<WeekAgendaModernProps> = ({
   onMoveProgram,
 }) => {
   const canChangeStatus = ["ADMIN", "PROGRAMMER", "PRODUCTION"].includes(userRole || "")
+  const { mode: uiMode, isRegieMode } = useUIModeStore()
+  const onAirProgramRef = useRef<HTMLDivElement | null>(null)
   
   // État pour le zoom
   const [zoomLevel, setZoomLevel] = useState(1)
@@ -207,6 +210,26 @@ const WeekAgendaModern: React.FC<WeekAgendaModernProps> = ({
     }, 60000) // Mise à jour chaque minute
     return () => clearInterval(interval)
   }, [])
+
+  // Appliquer le mode UI au body pour les styles CSS
+  useEffect(() => {
+    document.body.setAttribute('data-ui-mode', uiMode)
+    return () => {
+      document.body.removeAttribute('data-ui-mode')
+    }
+  }, [uiMode])
+
+  // Scroll automatique vers le programme ON AIR en mode RÉGIE
+  useEffect(() => {
+    if (isRegieMode() && onAirProgramRef.current) {
+      setTimeout(() => {
+        onAirProgramRef.current?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'center',
+        })
+      }, 500)
+    }
+  }, [isRegieMode, programs])
   
   // Jour actuel
   const currentDayIndex = useMemo(() => {
@@ -650,6 +673,7 @@ const WeekAgendaModern: React.FC<WeekAgendaModernProps> = ({
 
     return (
       <div
+        ref={isOnAir && isRegieMode() ? onAirProgramRef : null}
         className={cn(
           "absolute rounded-xl shadow-md transition-all duration-200",
           "backdrop-blur-sm",
@@ -661,7 +685,8 @@ const WeekAgendaModern: React.FC<WeekAgendaModernProps> = ({
           isToday && !isConflict && "ring-1 ring-amber-400/40",
           isHovered && "ring-2 ring-blue-400/60 z-30",
           isSelected && "ring-2 ring-blue-500 z-30 shadow-2xl",
-          isOnAir && "ring-2 ring-red-500 animate-pulse shadow-red-500/20"
+          isOnAir && "ring-2 ring-red-500 animate-pulse shadow-red-500/20 program-onair",
+          isRegieMode() && isOnAir && "program-onair"
         )}
         style={{
           gridColumn: dayIndex + 2,
@@ -745,7 +770,8 @@ const WeekAgendaModern: React.FC<WeekAgendaModernProps> = ({
                 "font-bold leading-snug text-[var(--card-text)] break-words flex-1",
                 finalRowSpan >= 4 ? "text-sm" : finalRowSpan >= 2 ? "text-xs" : "text-[10px]",
                 isConflict && "text-red-900 dark:text-red-200",
-                isOnAir && "text-red-700 dark:text-red-300 font-extrabold"
+                isOnAir && "text-red-700 dark:text-red-300 font-extrabold",
+                isRegieMode() && "regie-title"
               )}
               style={{
                 lineHeight: finalRowSpan >= 4 ? '1.4' : finalRowSpan >= 2 ? '1.3' : '1.2',
@@ -770,7 +796,8 @@ const WeekAgendaModern: React.FC<WeekAgendaModernProps> = ({
             {finalRowSpan >= 2 && (
               <div className={cn(
                 "flex items-center gap-1.5 text-[var(--text-secondary)]",
-                finalRowSpan >= 3 ? "text-[10px]" : "text-[9px]"
+                finalRowSpan >= 3 ? "text-[10px]" : "text-[9px]",
+                isRegieMode() && "regie-time"
               )}>
                 <Clock size={finalRowSpan >= 3 ? 12 : 10} className="text-[var(--muted)] flex-shrink-0" />
                 <span 

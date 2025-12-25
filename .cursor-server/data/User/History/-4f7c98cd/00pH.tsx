@@ -21,6 +21,7 @@ import {
 import { syncToFirebaseBestEffort, type CloudSyncResult } from '../lib/firebaseSync'
 import { logoutUser } from '../hooks/useAuth'
 import { exportWeekToPdf, exportDayToPdf } from '../legacy/lib/pdf.js'
+import { useUIModeStore } from '../lib/uiModeStore'
 import { loadCategories, savePrograms, saveCategories } from '../legacy/lib/storage.js'
 import { detectConflicts, computeFreeTime } from '../legacy/lib/schedule.js'
 import toast from 'react-hot-toast'
@@ -34,7 +35,7 @@ import SettingsTelegram from './SettingsTelegram'
 import { useAuth } from '../hooks/useAuth'
 import axios from 'axios'
 import { getApiBaseURL } from '../lib/api'
-import { LayoutDashboard, Grid3x3, MessageSquare, FileText, Settings, LogOut, Calendar, ChevronLeft, ChevronRight } from 'lucide-react'
+import { LayoutDashboard, Grid3x3, MessageSquare, FileText, Settings, LogOut, Calendar, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 
 // Types
 export interface Program {
@@ -82,6 +83,7 @@ type ViewModeV3 = "grids" | "week" | "day" | "dashboard" | "coordination" | "shi
 
 const AppModernV3: React.FC = () => {
   const { user, loading: authLoading, userRole } = useAuth()
+  const { mode: uiMode } = useUIModeStore()
 
   /**
    * Helper pour synchroniser Firebase de manière non bloquante (best effort)
@@ -161,64 +163,21 @@ const AppModernV3: React.FC = () => {
             // Continuer même si l'auth V3 échoue
           }
           
-          // Charger les programmes depuis le cloud (V2) ou V3 selon le mode
-          const cloud = await loadProgramsFromCloud()
-          const normalized: Program[] = (cloud || []).map((p: any) => ({
-            id: p.id || crypto.randomUUID(),
-            title: p.title || "Sans titre",
-            category: p.category || "Divers",
-            typeDiffusion: p.typeDiffusion || "Autre",
-            start: p.start || "08:00",
-            end: p.end || "09:00",
-            duration: p.duration || 60,
-            description: p.description || "",
-            days: Array.isArray(p.days)
-              ? p.days
-              : typeof p.days === "string"
-              ? [p.days]
-              : ["Lundi"],
-            opStatus: p.opStatus || "PLANNED",
-          }))
-
-          setPrograms(normalized)
-          savePrograms(normalized)
+          // En mode V3, PostgreSQL est la source de vérité
+          // Ne pas charger depuis Firebase au démarrage - attendre le chargement depuis le backend
+          // Firebase sera utilisé uniquement pour la synchronisation après les opérations backend
+          // Les programmes seront chargés automatiquement quand currentGridId sera défini
+          
+          // Initialiser avec un tableau vide - les programmes seront chargés depuis le backend
+          setPrograms([])
 
           // 🔄 écoute temps réel Firebase (non bloquant)
-          // Protection complète contre les erreurs pour ne jamais casser l'UI
-          const unsubscribeRealtime = onGlobalGrilleChange((newData: any[]) => {
-            try {
-              // Validation robuste des données
-              if (!Array.isArray(newData)) {
-                console.warn("[Firebase] ⚠️ Données reçues invalides (pas un tableau)");
-                return;
-              }
-
-              // Normalisation avec protection contre les données corrompues
-              const norm = newData
-                .filter((p) => p && typeof p === "object") // Filtrer les valeurs invalides
-                .map((p) => ({
-                  ...p,
-                  id: p.id || crypto.randomUUID(),
-                  days: Array.isArray(p.days)
-                    ? p.days
-                    : typeof p.days === "string"
-                    ? [p.days]
-                    : ["Lundi"],
-                  title: p.title || "Sans titre",
-                  category: p.category || "Divers",
-                  start: p.start || "08:00",
-                  end: p.end || "09:00",
-                })) as Program[];
-
-              // Mise à jour de l'état (non bloquant)
-              setPrograms(norm);
-              savePrograms(norm);
-            } catch (error) {
-              // Protection ultime - ne jamais casser l'UI même si les données sont corrompues
-              console.error("[Firebase] ❌ Erreur lors du traitement des données temps réel:", error);
-              // L'application continue de fonctionner normalement
-            }
-          });
+          // DÉSACTIVÉ en mode V3 car PostgreSQL est la source de vérité
+          // Firebase est utilisé uniquement pour la synchronisation, pas comme source principale
+          // Le listener Firebase pourrait écraser les modifications récentes du backend
+          // const unsubscribeRealtime = onGlobalGrilleChange((newData: any[]) => {
+          //   // Désactivé en mode V3 - PostgreSQL est la source de vérité
+          // });
 
           // Nettoyer l'abonnement si nécessaire (stocké pour cleanup ultérieur)
           if (typeof unsubscribeRealtime === "function") {
@@ -234,7 +193,7 @@ const AppModernV3: React.FC = () => {
   }, [])
 
   // Fonction pour charger les programmes V3
-  const loadProgramsV3 = React.useCallback(async (gridId: string) => {
+  const loadProgramsV3 = React.useCallback(async (gridId: string, showToast: boolean = false) => {
     try {
       const token = localStorage.getItem('token')
       if (!token) {
@@ -252,26 +211,65 @@ const AppModernV3: React.FC = () => {
       const programsData = Array.isArray(response.data) ? response.data : (response.data?.data || [])
       
       // Convertir les programmes V3 en format compatible
-      const converted: Program[] = programsData.map((p: any) => ({
-        id: p.id,
-        title: p.title,
-        category: p.categoryId || "Divers",
-        typeDiffusion: p.type,
-        start: p.startTime,
-        end: p.endTime,
-        duration: p.durationMin,
-        description: p.description || "",
-        days: Array.isArray(p.days) ? p.days.map((d: number) => {
-          // Convertir les jours numériques (0-6) en noms de jours
-          const dayNames = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi']
-          return dayNames[d] || DAYS[d] || DAYS[0]
-        }) : [],
-        opStatus: p.opStatus,
-        gridId: p.gridId,
-      }))
+      const converted: Program[] = programsData.map((p: any) => {
+        // Normaliser typeDiffusion
+        let normalizedTypeDiffusion = p.typeDiffusion || p.type
+        // Fusionner Replay vers Rediffusion
+        if (normalizedTypeDiffusion === 'Replay' || normalizedTypeDiffusion === 'REPLAY') {
+          normalizedTypeDiffusion = 'Rediffusion'
+        }
+        // Normaliser "Autre" vers "PAD"
+        if (normalizedTypeDiffusion === 'Autre' || normalizedTypeDiffusion === 'AUTRE') {
+          normalizedTypeDiffusion = 'PAD'
+        }
+        
+        return {
+          id: p.id,
+          title: p.title,
+          category: p.category || p.categoryId || "Divers",
+          categoryId: p.categoryId,
+          type: p.type,
+          typeDiffusion: normalizedTypeDiffusion,
+          start: p.startTime,
+          end: p.endTime,
+          duration: p.durationMin,
+          description: p.description || "",
+          days: Array.isArray(p.days) ? p.days.map((d: number) => {
+            // Convertir les jours numériques (0-6) en noms de jours
+            const dayNames = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi']
+            return dayNames[d] || DAYS[d] || DAYS[0]
+          }) : [],
+          opStatus: p.opStatus,
+          color: p.color,
+          adsRequired: p.adsRequired,
+          gridId: p.gridId,
+        }
+      })
       
+      // Toujours mettre à jour avec les données du backend (source de vérité)
+      // La comparaison précédente pouvait empêcher la mise à jour si Firebase avait chargé des données obsolètes
+      console.log(`📥 ${converted.length} programme(s) chargé(s) depuis PostgreSQL`)
       setPrograms(converted)
-      toast.success(`${converted.length} programme(s) chargé(s)`)
+      
+      // Synchroniser automatiquement tous les programmes vers Firebase après chargement
+      // Cela garantit que tous les programmes existants sont aussi dans Firebase
+      if (converted.length > 0) {
+        console.log('🔄 Synchronisation de tous les programmes vers Firebase...')
+        syncToFirebaseBestEffort(converted).then((result) => {
+          if (result.success) {
+            console.log(`✅ ${result.count || converted.length} programme(s) synchronisé(s) vers Firebase`)
+          } else {
+            console.log(`⚠️ Synchronisation Firebase échouée: ${result.reason}`)
+          }
+        }).catch(() => {
+          // Ignorer les erreurs Firebase - non bloquant
+        })
+      }
+      
+      // Afficher le toast seulement si demandé explicitement
+      if (showToast) {
+        toast.success(`${converted.length} programme(s) chargé(s)`)
+      }
     } catch (error: any) {
       // Gestion spéciale pour les erreurs 401 (non authentifié)
       if (error.response?.status === 401) {
@@ -315,7 +313,7 @@ const AppModernV3: React.FC = () => {
           if (officialGrid) {
             setCurrentGridId(officialGrid.id)
             setViewMode("week")
-            loadProgramsV3(officialGrid.id)
+            loadProgramsV3(officialGrid.id, true)
           }
         } catch (error: any) {
           // Ignorer les erreurs d'annulation de requête (ECONNABORTED)
@@ -350,9 +348,12 @@ const AppModernV3: React.FC = () => {
   }, [user, currentGridId, viewMode, loadProgramsV3])
 
   // Charger les programmes V3 si une grille est sélectionnée
+  // Charger même en mode "grids" pour avoir les données prêtes quand l'utilisateur change de vue
   useEffect(() => {
-    if (currentGridId && viewMode !== "grids") {
-      loadProgramsV3(currentGridId)
+    if (currentGridId) {
+      // Charger les programmes dès qu'une grille est sélectionnée
+      // Afficher le toast seulement si on n'est pas en mode "grids" (pour éviter le spam)
+      loadProgramsV3(currentGridId, viewMode !== "grids")
     }
   }, [currentGridId, viewMode, loadProgramsV3])
 
@@ -361,7 +362,7 @@ const AppModernV3: React.FC = () => {
     if (!currentGridId || viewMode === "grids") return
 
     const interval = setInterval(() => {
-      loadProgramsV3(currentGridId)
+      loadProgramsV3(currentGridId, false) // Pas de toast lors du rechargement automatique
     }, 30000) // 30 secondes
 
     return () => clearInterval(interval)
@@ -534,8 +535,27 @@ const AppModernV3: React.FC = () => {
         'Samedi': 6,
       }
       const dayIndices = p.days
-        .map((dayName) => dayToNumber[dayName])
-        .filter((idx) => idx !== undefined)
+        .map((dayName) => {
+          // Si c'est déjà un nombre, le retourner directement
+          if (typeof dayName === 'number' && dayName >= 0 && dayName <= 6) {
+            return dayName
+          }
+          // Sinon, convertir depuis le nom du jour
+          return dayToNumber[dayName]
+        })
+        .filter((idx) => idx !== undefined && idx !== null) as number[]
+      
+      // S'assurer que tous les jours sont des nombres purs (pas des chaînes)
+      const normalizedDays = dayIndices.map(d => Number(d)).filter(d => !isNaN(d) && d >= 0 && d <= 6)
+      
+      // Vérifier qu'il y a au moins un jour valide
+      if (normalizedDays.length === 0) {
+        toast.error('Au moins un jour doit être sélectionné')
+        return
+      }
+      
+      // Supprimer les doublons
+      const uniqueDays = [...new Set(normalizedDays)].sort()
 
       // Normaliser categoryId
       const normalizeCategoryId = (category: string): string => {
@@ -554,18 +574,31 @@ const AppModernV3: React.FC = () => {
         const upper = typeDiffusion.toUpperCase()
         if (upper === 'LIVE' || upper === 'DIRECT') return 'LIVE'
         if (upper === 'REPLAY' || upper === 'REDIF' || upper === 'REDIFFUSION') return 'REPLAY'
-        if (upper === 'ADS' || upper === 'PUBLICITE' || upper === 'COMMERCIAL') return 'ADS'
+        if (upper === 'ADS' || upper === 'PUBLICITE' || upper === 'PUB') return 'ADS'
         if (upper === 'SPECIAL' || upper === 'SPÉCIAL') return 'SPECIAL'
+        if (upper === 'PLATEAU COMMERCIAL' || upper === 'PLATEAU-COMMERCIAL') return 'ADS' // Plateau commercial = ADS
         return 'PAD' // Par défaut
       }
 
+      // Validation des champs requis avant envoi
+      if (!p.start || !p.end) {
+        toast.error('Les heures de début et de fin sont requises')
+        return
+      }
+      
+      // Vérifier que endTime > startTime
+      if (p.end <= p.start) {
+        toast.error('L\'heure de fin doit être après l\'heure de début')
+        return
+      }
+      
       // Préparer les données pour l'API backend (tous les champs acceptés par la validation)
       const programData: any = {
-        title: p.title,
+        title: p.title || '',
         startTime: p.start,
         endTime: p.end,
-        durationMin: p.duration,
-        days: dayIndices,
+        durationMin: p.duration || 60,
+        days: uniqueDays, // Utiliser les jours normalisés et uniques
       }
       
       // Champs optionnels - seulement si définis
@@ -599,13 +632,30 @@ const AppModernV3: React.FC = () => {
       const token = localStorage.getItem('token')
       
       // Si on a une grille active et un token, sauvegarder via l'API V3
+      let apiSuccess = false
       if (currentGridId && token) {
         if (p.id && programs.find((x) => x.id === p.id)) {
           // Mise à jour d'un programme existant
           try {
             const apiBase = getApiBaseURL()
             // Ne pas envoyer gridId dans la mise à jour - le programme appartient déjà à une grille
-            const response = await axios.put(`${apiBase}/v3/programs/${p.id}`, programData, {
+            // Nettoyer les données : supprimer les champs undefined/null/vide pour éviter les erreurs de validation
+            // Ne garder que les champs acceptés par la validation backend
+            const allowedFields = ['title', 'startTime', 'endTime', 'durationMin', 'days', 'category', 'description', 'opStatus', 'type', 'typeDiffusion', 'categoryId', 'color', 'adsRequired']
+            const cleanProgramData: any = {}
+            for (const key of allowedFields) {
+              if (programData[key] !== undefined && programData[key] !== null && programData[key] !== '') {
+                cleanProgramData[key] = programData[key]
+              }
+            }
+            
+            // Vérifier que les champs requis sont présents
+            if (!cleanProgramData.title || !cleanProgramData.startTime || !cleanProgramData.endTime || !cleanProgramData.days || cleanProgramData.days.length === 0) {
+              toast.error('Champs requis manquants : titre, heures de début/fin, et au moins un jour')
+              throw new Error('Champs requis manquants')
+            }
+            
+            const response = await axios.put(`${apiBase}/v3/programs/${p.id}`, cleanProgramData, {
               headers: { Authorization: `Bearer ${token}` }
             })
             // Mettre à jour l'ID et les données avec la réponse du serveur
@@ -622,21 +672,108 @@ const AppModernV3: React.FC = () => {
             if (response.data.opStatus) p.opStatus = response.data.opStatus
             if (response.data.color) p.color = response.data.color
             if (response.data.adsRequired !== undefined) p.adsRequired = response.data.adsRequired
+            apiSuccess = true
           } catch (apiError: any) {
             console.error('Erreur API lors de la mise à jour:', apiError)
-            toast.error(apiError.response?.data?.error || 'Erreur lors de la mise à jour du programme')
-            // Continuer avec la sauvegarde locale même en cas d'erreur
+            console.error('Données envoyées:', programData)
+            console.error('Réponse erreur complète:', apiError.response?.data)
+            // Afficher les détails de validation si disponibles
+            const errorMessage = apiError.response?.data?.error || 'Erreur lors de la mise à jour du programme'
+            const errorDetails = apiError.response?.data?.details
+            if (errorDetails && Array.isArray(errorDetails)) {
+              const detailsText = errorDetails.map((d: any) => {
+                const field = d.field || d.path || 'champ'
+                const msg = d.message || d.msg || 'erreur de validation'
+                return `${field}: ${msg}`
+              }).join('\n')
+              toast.error(`${errorMessage}\n${detailsText}`, {
+                duration: 6000,
+              })
+              console.error('Détails de validation:', errorDetails)
+            } else {
+              // Afficher le message d'erreur complet si disponible
+              const fullError = apiError.response?.data?.message || apiError.message || errorMessage
+              toast.error(fullError)
+            }
+            // Ne pas continuer si l'API échoue - les modifications ne seront pas persistées
+            throw apiError
           }
         } else {
           // Création d'un nouveau programme
           try {
             const apiBase = getApiBaseURL()
-            const response = await axios.post(`${apiBase}/v3/grids/${currentGridId}/programs`, {
-              ...programData,
-              gridId: currentGridId,
-            }, {
-              headers: { Authorization: `Bearer ${token}` }
+            // Nettoyer les données : supprimer les champs undefined/null/vide pour éviter les erreurs de validation
+            // Ne garder que les champs acceptés par la validation backend
+            const allowedFields = ['title', 'startTime', 'endTime', 'durationMin', 'days', 'category', 'description', 'opStatus', 'type', 'typeDiffusion', 'categoryId', 'color', 'adsRequired']
+            const cleanProgramData: any = {}
+            for (const key of allowedFields) {
+              const value = programData[key]
+              // Pour les tableaux, vérifier qu'ils ne sont pas vides
+              if (Array.isArray(value)) {
+                if (value.length > 0) {
+                  cleanProgramData[key] = value
+                }
+              } else if (value !== undefined && value !== null && value !== '') {
+                cleanProgramData[key] = value
+              }
+            }
+            
+            // S'assurer que days est bien un tableau de nombres
+            if (cleanProgramData.days && Array.isArray(cleanProgramData.days)) {
+              cleanProgramData.days = cleanProgramData.days.map((d: any) => Number(d)).filter((d: number) => !isNaN(d) && d >= 0 && d <= 6)
+              // Supprimer les doublons
+              cleanProgramData.days = [...new Set(cleanProgramData.days)].sort()
+            }
+            
+            // Vérifier que les champs requis sont présents
+            if (!cleanProgramData.title || !cleanProgramData.startTime || !cleanProgramData.endTime || !cleanProgramData.days || cleanProgramData.days.length === 0) {
+              toast.error('Champs requis manquants : titre, heures de début/fin, et au moins un jour')
+              throw new Error('Champs requis manquants')
+            }
+            
+            // Log de débogage pour voir exactement ce qui est envoyé
+            console.log('📤 Données nettoyées envoyées au backend (création):', {
+              ...cleanProgramData,
+              days: cleanProgramData.days,
+              daysType: typeof cleanProgramData.days[0],
+              daysLength: cleanProgramData.days.length
             })
+            
+            const url = `${apiBase}/v3/grids/${currentGridId}/programs`
+            console.log('🌐 URL de la requête POST:', url)
+            console.log('🔑 Token présent:', !!token)
+            
+            const response = await axios.post(url, {
+              ...cleanProgramData,
+              // Ne pas envoyer gridId dans le body - il est dans l'URL
+            }, {
+              headers: { Authorization: `Bearer ${token}` },
+              validateStatus: (status) => {
+                // Ne pas rejeter pour les codes 2xx, 4xx, 5xx - on veut voir toutes les réponses
+                return status >= 200 && status < 600
+              }
+            })
+            
+            console.log('📥 Réponse HTTP complète:', {
+              status: response.status,
+              statusText: response.statusText,
+              data: response.data,
+              headers: response.headers
+            })
+            
+            // Si le statut n'est pas 2xx, c'est une erreur
+            if (response.status < 200 || response.status >= 300) {
+              console.error('❌ Erreur HTTP:', response.status, response.data)
+              throw new Error(`Erreur HTTP ${response.status}: ${JSON.stringify(response.data)}`)
+            }
+            
+            // Log de débogage pour vérifier la réponse
+            console.log('✅ Réponse backend (création):', {
+              id: response.data.id,
+              title: response.data.title,
+              hasData: !!response.data
+            })
+            
             // Utiliser l'ID retourné par le backend
             p.id = response.data.id
             // Synchroniser tous les champs avec la réponse du serveur
@@ -651,12 +788,42 @@ const AppModernV3: React.FC = () => {
             if (response.data.opStatus) p.opStatus = response.data.opStatus
             if (response.data.color) p.color = response.data.color
             if (response.data.adsRequired !== undefined) p.adsRequired = response.data.adsRequired
+            // Convertir les jours numériques en noms de jours pour l'affichage
+            if (Array.isArray(response.data.days)) {
+              const dayNames = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi']
+              p.days = response.data.days.map((d: number) => dayNames[d] || DAYS[d] || DAYS[0])
+            }
+            apiSuccess = true
           } catch (apiError: any) {
             console.error('Erreur API lors de la création:', apiError)
-            toast.error(apiError.response?.data?.error || 'Erreur lors de la création du programme')
-            // Continuer avec la sauvegarde locale même en cas d'erreur
+            console.error('Données envoyées:', programData)
+            console.error('Réponse erreur complète:', apiError.response?.data)
+            // Afficher les détails de validation si disponibles
+            const errorMessage = apiError.response?.data?.error || 'Erreur lors de la création du programme'
+            const errorDetails = apiError.response?.data?.details
+            if (errorDetails && Array.isArray(errorDetails)) {
+              const detailsText = errorDetails.map((d: any) => {
+                const field = d.field || d.path || 'champ'
+                const msg = d.message || d.msg || 'erreur de validation'
+                return `${field}: ${msg}`
+              }).join('\n')
+              toast.error(`${errorMessage}\n${detailsText}`, {
+                duration: 6000,
+              })
+              console.error('Détails de validation:', errorDetails)
+            } else {
+              // Afficher le message d'erreur complet si disponible
+              const fullError = apiError.response?.data?.message || apiError.message || errorMessage
+              toast.error(fullError)
+            }
+            // Ne pas continuer si l'API échoue - les modifications ne seront pas persistées
+            throw apiError
           }
         }
+      } else {
+        // Si pas de grille active ou pas de token, on ne peut pas sauvegarder dans PostgreSQL
+        console.warn('⚠️ Pas de grille active ou pas de token - sauvegarde locale uniquement')
+        toast.warning('⚠️ Sauvegarde locale uniquement - les modifications ne seront pas persistées après rechargement')
       }
 
       // Sauvegarder la couleur de la catégorie si elle existe
@@ -681,13 +848,21 @@ const AppModernV3: React.FC = () => {
       }
 
       // Nettoyer le programme pour supprimer les valeurs undefined avant sauvegarde
+      // S'assurer que les jours sont bien des noms de jours (pas des indices numériques)
+      let programDays = p.days || []
+      if (programDays.length > 0 && typeof programDays[0] === 'number') {
+        // Convertir les indices numériques en noms de jours
+        const dayNames = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi']
+        programDays = programDays.map((d: number) => dayNames[d] || DAYS[d] || DAYS[0])
+      }
+      
       const cleanedProgram: Program = {
         id: p.id,
         title: p.title || '',
         start: p.start || '00:00',
         end: p.end || '00:00',
         duration: p.duration || 60,
-        days: p.days || [],
+        days: programDays,
         ...(p.category && { category: p.category }),
         ...(p.categoryId && { categoryId: p.categoryId }),
         ...(p.typeDiffusion && { typeDiffusion: p.typeDiffusion }),
@@ -699,28 +874,46 @@ const AppModernV3: React.FC = () => {
         ...(p.gridId && { gridId: p.gridId }),
       }
 
-      // Mettre à jour l'état local
+      // Mettre à jour l'état local avec les données mises à jour
+      let updatedPrograms: Program[]
       setPrograms((prev) => {
         const next = [...prev]
         const i = next.findIndex((x) => x.id === cleanedProgram.id)
-        if (i >= 0) next[i] = cleanedProgram
-        else next.push(cleanedProgram)
+        if (i >= 0) {
+          next[i] = cleanedProgram
+          console.log(`✅ Programme mis à jour dans l'état local (index ${i}):`, cleanedProgram.title)
+        } else {
+          next.push(cleanedProgram)
+          console.log(`✅ Programme ajouté dans l'état local (total: ${next.length}):`, cleanedProgram.title)
+        }
         savePrograms(next)
+        updatedPrograms = next // Stocker pour utilisation immédiate
         return next
       })
 
       // Synchroniser Firebase APRÈS succès backend (best effort)
-      // Note: L'API backend a déjà été appelée plus haut dans la fonction
-      const allPrograms = [...programs]
-      const index = allPrograms.findIndex((x) => x.id === cleanedProgram.id)
-      if (index >= 0) allPrograms[index] = cleanedProgram
-      else allPrograms.push(cleanedProgram)
+      // Utiliser les programmes mis à jour, pas l'ancien état
+      if (apiSuccess) {
+        syncToFirebaseBestEffort(updatedPrograms || [cleanedProgram]).catch(() => {
+          // Ignorer les erreurs Firebase - non bloquant
+        })
+        
+        // Ne PAS recharger immédiatement - l'état local est déjà à jour avec le nouveau programme
+        // Le rechargement automatique toutes les 30 secondes s'en chargera
+        // Cela évite d'écraser le nouveau programme avec des données potentiellement obsolètes
+        console.log('✅ Programme sauvegardé - État local mis à jour, pas de rechargement immédiat')
+        
+        // Optionnel : recharger après un délai plus long (5 secondes) pour vérifier la synchronisation
+        // mais seulement si l'utilisateur n'a pas fait d'autres modifications
+        if (currentGridId) {
+          setTimeout(() => {
+            console.log('🔄 Vérification de synchronisation (délai 5s)')
+            loadProgramsV3(currentGridId, false)
+          }, 5000)
+        }
+      }
       
-      syncToFirebaseBestEffort(allPrograms).catch(() => {
-        // Ignorer les erreurs Firebase - non bloquant
-      })
-      
-      toast.success("✅ Programme sauvegardé !")
+      toast.success(apiSuccess ? "✅ Programme sauvegardé dans PostgreSQL !" : "⚠️ Sauvegarde locale uniquement")
       setShowForm(false)
       setEditing(null)
     } catch (error: any) {
@@ -786,6 +979,13 @@ const AppModernV3: React.FC = () => {
         syncToFirebaseBestEffort(next).catch(() => {
           // Ignorer les erreurs Firebase - non bloquant
         })
+        
+        // Recharger les programmes depuis le backend pour avoir les données à jour
+        if (currentGridId) {
+          setTimeout(() => {
+            loadProgramsV3(currentGridId, false)
+          }, 500)
+        }
       }
       
       // Stocker le programme supprimé pour undo
@@ -967,8 +1167,10 @@ const AppModernV3: React.FC = () => {
   }
 
   const handleExportPDF = () => {
-    exportWeekToPdf(programs)
-    toast.success("📄 Export PDF hebdomadaire en cours...")
+    // Déterminer le mode d'export basé sur le mode UI
+    const exportMode = uiMode === 'REGIE' ? 'REGIE' : uiMode === 'DIRECTION' ? 'DIRECTION' : 'STANDARD'
+    exportWeekToPdf(programs, exportMode)
+    toast.success(`📄 Export PDF hebdomadaire (${exportMode}) en cours...`)
   }
 
   const handleExportDayPDF = async () => {
@@ -981,9 +1183,11 @@ const AppModernV3: React.FC = () => {
         toast.error('❌ Aucun programme disponible pour l\'export')
         return
       }
-      console.log(`Export PDF journalier - Jour: ${selectedDay}, Programmes: ${programs.length}`)
-      await exportDayToPdf(programs, selectedDay)
-      toast.success(`📄 Export PDF du ${selectedDay} généré avec succès`)
+      // Déterminer le mode d'export basé sur le mode UI
+      const exportMode = uiMode === 'REGIE' ? 'REGIE' : uiMode === 'DIRECTION' ? 'DIRECTION' : 'STANDARD'
+      console.log(`Export PDF journalier - Jour: ${selectedDay}, Mode: ${exportMode}, Programmes: ${programs.length}`)
+      await exportDayToPdf(programs, selectedDay, exportMode)
+      toast.success(`📄 Export PDF du ${selectedDay} (${exportMode}) généré avec succès`)
     } catch (error) {
       console.error('Erreur export PDF journalier:', error)
       toast.error(`❌ Erreur lors de l'export PDF du ${selectedDay}: ${error instanceof Error ? error.message : 'Erreur inconnue'}`)
@@ -996,12 +1200,15 @@ const AppModernV3: React.FC = () => {
    */
   const handleSaveCloud = async () => {
     try {
+      console.log(`🔄 Synchronisation manuelle de ${programs.length} programme(s) vers Firebase...`)
       const result = await saveProgramsToCloud(programs) as CloudSyncResult
       
       if (result?.success) {
-        toast.success(`☁️ ${result.count || 0} programme(s) sauvegardé(s) dans le cloud`)
+        console.log(`✅ ${result.count || programs.length} programme(s) synchronisé(s) vers Firebase`)
+        toast.success(`☁️ ${result.count || programs.length} programme(s) synchronisé(s) dans Firebase`)
       } else {
         const reason = result?.reason || 'UNKNOWN'
+        console.log(`⚠️ Synchronisation Firebase échouée: ${reason}`)
         
         // Messages utilisateur explicites selon le type d'erreur
         switch (reason) {
@@ -1162,8 +1369,9 @@ const AppModernV3: React.FC = () => {
           const upper = typeDiffusion.toUpperCase()
           if (upper === 'LIVE' || upper === 'DIRECT') return 'LIVE'
           if (upper === 'REPLAY' || upper === 'REDIF' || upper === 'REDIFFUSION') return 'REPLAY'
-          if (upper === 'ADS' || upper === 'PUBLICITE' || upper === 'COMMERCIAL') return 'ADS'
+          if (upper === 'ADS' || upper === 'PUBLICITE' || upper === 'PUB') return 'ADS'
           if (upper === 'SPECIAL' || upper === 'SPÉCIAL') return 'SPECIAL'
+          if (upper === 'PLATEAU COMMERCIAL' || upper === 'PLATEAU-COMMERCIAL') return 'ADS' // Plateau commercial = ADS
           return 'PAD'
         }
 
@@ -1425,6 +1633,23 @@ const AppModernV3: React.FC = () => {
       <div className="border-b-2 border-[var(--border)] bg-[var(--card-bg-solid)]/95 backdrop-blur-md sticky top-16 z-40 shadow-sm">
         <div className="container mx-auto px-4 sm:px-6">
           <div className="flex items-center gap-2 sm:gap-3 overflow-x-auto py-3 sm:py-4 scrollbar-thin scrollbar-thumb-slate-300 dark:scrollbar-thumb-slate-600">
+            {/* Bouton d'ajout rapide - visible partout */}
+            <Button
+              variant="primary"
+              size="md"
+              onClick={() => {
+                setEditing(null)
+                setShowForm(true)
+              }}
+              leftIcon={<Plus className="w-4 h-4 sm:w-5 sm:h-5" />}
+              className="whitespace-nowrap font-bold text-sm sm:text-base px-4 py-2 shadow-lg hover:shadow-xl hover:scale-105 transition-all mr-2"
+            >
+              <span className="hidden sm:inline">➕ Nouveau</span>
+              <span className="sm:hidden">➕</span>
+            </Button>
+
+            <div className="h-6 w-px bg-[var(--border)] mx-1" />
+
             <Button
               variant={viewMode === "grids" ? "primary" : "ghost"}
               size="md"
@@ -1537,8 +1762,8 @@ const AppModernV3: React.FC = () => {
             onSelectGrid={(gridId) => {
               setCurrentGridId(gridId)
               setViewMode("week")
-              loadProgramsV3(gridId)
-              toast.success("Grille chargée")
+              loadProgramsV3(gridId, true)
+              toast.success("Grille chargée en vue semaine")
             }}
             onCreateGrid={() => setShowCreateGridModal(true)}
           />
@@ -1684,8 +1909,8 @@ const AppModernV3: React.FC = () => {
           setShowForm(false)
           setEditing(null)
         }}
-        title={editing ? "Modifier un programme" : "Ajouter un programme"}
-        size="md"
+        title={editing ? "✏️ Modifier un programme" : "➕ Nouveau programme"}
+        size="lg"
       >
         <ProgramFormModern
           editing={(editing ?? undefined) as any}
@@ -1696,6 +1921,25 @@ const AppModernV3: React.FC = () => {
           }}
         />
       </Modal>
+
+      {/* Bouton flottant pour ajouter un programme - Mobile uniquement */}
+      {viewMode !== "grids" && (
+        <div className="fixed bottom-6 right-6 z-50 lg:hidden">
+          <Button
+            variant="primary"
+            size="lg"
+            onClick={() => {
+              setEditing(null)
+              setShowForm(true)
+            }}
+            leftIcon={<Plus className="w-6 h-6" />}
+            className="rounded-full w-16 h-16 shadow-2xl hover:shadow-3xl hover:scale-110 transition-all font-bold text-xl"
+            title="Ajouter un nouveau programme"
+          >
+            +
+          </Button>
+        </div>
+      )}
 
       <footer className="mt-4 py-3 text-center text-xs text-[var(--muted)] border-t border-[var(--border)]">
         <div className="container mx-auto px-4">

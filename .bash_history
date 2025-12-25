@@ -71,3 +71,5 @@ cd /home/ubuntu/GrilleTV_Pro_V4/backend
 nohup /snap/bin/node node_modules/tsx/dist/cli.mjs watch src/server.ts > /tmp/backend.log 2>&1 &
 curl https://sunu-live.broadcastsnplus.com/grille/api/v3/grids
 # Retourne: {"error":"Missing token"} ✅ (normal sans authentification)
+pm2 logs grilletv-backend --lines 50
+pm2 logs grilletv-backend --lines 100

@@ -2,6 +2,10 @@
  * Classes d'erreurs personnalisées pour une gestion centralisée
  */
 export class AppError extends Error {
+    statusCode;
+    message;
+    code;
+    details;
     constructor(statusCode, message, code, details) {
         super(message);
         this.statusCode = statusCode;
@@ -42,3 +46,4 @@ export class InternalServerError extends AppError {
         super(500, message, 'INTERNAL_ERROR', details);
     }
 }
+//# sourceMappingURL=errors.js.map

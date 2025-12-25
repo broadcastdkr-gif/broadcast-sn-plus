@@ -36,6 +36,7 @@ import {
 } from './middleware/validation.js'
 import { parsePagination, createPaginatedResult, getSkip } from './lib/pagination.js'
 import { getCached, invalidateCache } from './lib/cache.js'
+import { calculateOnAirStatusForPrograms, mapOpStatusToFrontend } from './lib/onAirCalculator.js'
 
 // Helper pour valider les paramètres
 function requireParam(param: string | undefined, name: string): string {
@@ -432,12 +433,41 @@ router.get('/grids/:gridId/programs',
       cacheKey,
       async () => {
         const programs = await store.getPrograms(requireParam(req.params.gridId, "ID de grille"))
+        
+        // Calculer automatiquement le statut ON_AIR pour chaque programme
+        const programsWithOnAir = calculateOnAirStatusForPrograms(
+          programs.map((p: any) => ({
+            startTime: p.startTime,
+            endTime: p.endTime,
+            days: p.days,
+            opStatus: p.opStatus
+          }))
+        )
+        
+        // Mapper les statuts Prisma vers les statuts frontend et mettre à jour
+        const programsWithCalculatedStatus = programs.map((p: any, index: number) => {
+          const calculated = programsWithOnAir[index]
+          if (!calculated) {
+            return p
+          }
+          // Si le statut calculé est différent du statut actuel, le mettre à jour
+          // (sauf si c'est un override manuel par ADMIN - à gérer côté frontend)
+          const shouldUpdate = calculated.calculatedOpStatus !== p.opStatus
+          
+          return {
+            ...p,
+            opStatus: shouldUpdate ? calculated.calculatedOpStatus : p.opStatus,
+            // Ajouter le statut frontend pour compatibilité
+            opStatusFrontend: mapOpStatusToFrontend(shouldUpdate ? calculated.calculatedOpStatus : p.opStatus)
+          }
+        })
+        
         return {
-          data: programs,
-          total: programs.length
+          data: programsWithCalculatedStatus,
+          total: programsWithCalculatedStatus.length
         }
       },
-      180 // Cache 3 minutes
+      60 // Cache 1 minute (plus court pour refléter les changements ON_AIR en temps réel)
     )
     
     // Paginer les résultats
@@ -467,26 +497,67 @@ router.post('/grids/:gridId/programs',
   validateCreateProgram,
   handleValidationErrors,
   asyncHandler(async (req: Request, res: Response) => {
+    const gridId = requireParam(req.params.gridId, "ID de grille")
+    console.error('[BACKEND] 📤 Création programme - Données reçues:', JSON.stringify({
+      gridId,
+      title: req.body.title,
+      startTime: req.body.startTime,
+      endTime: req.body.endTime,
+      days: req.body.days,
+      daysType: typeof req.body.days?.[0],
+      userId: req.user!.id
+    }))
+    
     const program = {
       id: nanoid(),
-      gridId: requireParam(req.params.gridId, "ID de grille"),
+      gridId,
       opStatus: 'DRAFT', // Utiliser DRAFT (valeur Prisma) au lieu de PLANNED
       adsRequired: false,
       createdBy: req.user!.id,
       ...req.body,
     }
     
-    const saved = await store.saveProgram(program)
+    console.error('[BACKEND] 💾 Sauvegarde programme dans Prisma:', JSON.stringify({
+      id: program.id,
+      title: program.title,
+      gridId: program.gridId,
+      startTime: program.startTime,
+      endTime: program.endTime,
+      days: program.days
+    }))
     
-    // Audit trail
-    await auditCreate('Program', saved.id, saved, getAuditContext(req))
-    
-    await notifyTelegram('PROGRAM_CREATED', { program: saved })
-    
-    // Invalider le cache des programmes
-    await invalidateCache(`programs:grid:${requireParam(req.params.gridId, "ID de grille")}:*`)
-    
-    res.json(saved)
+    try {
+      const saved = await store.saveProgram(program)
+      
+      console.error('[BACKEND] ✅ Programme sauvegardé avec succès:', JSON.stringify({
+        id: saved.id,
+        title: saved.title,
+        gridId: saved.gridId
+      }))
+      
+      // Audit trail
+      await auditCreate('Program', saved.id, saved, getAuditContext(req))
+      
+      await notifyTelegram('PROGRAM_CREATED', { program: saved })
+      
+      // Invalider le cache des programmes
+      await invalidateCache(`programs:grid:${gridId}:*`)
+      
+      console.error('[BACKEND] 📤 Envoi réponse au frontend:', JSON.stringify({
+        id: saved.id,
+        title: saved.title
+      }))
+      
+      res.json(saved)
+    } catch (error: any) {
+      console.error('[BACKEND] ❌ Erreur lors de la sauvegarde du programme:', error)
+      console.error('[BACKEND] ❌ Détails de l\'erreur:', JSON.stringify({
+        message: error.message,
+        code: error.code,
+        stack: error.stack
+      }))
+      throw error
+    }
   })
 )
 

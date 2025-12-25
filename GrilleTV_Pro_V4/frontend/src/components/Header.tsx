@@ -3,6 +3,7 @@ import { Button, Badge } from './ui'
 import { Moon, Sun, FileText, Cloud, LogOut, Plus, RefreshCw, Download, FileDown, Calendar, Upload, Menu, X, Settings, Save } from 'lucide-react'
 import { cn } from '../lib/utils'
 import CloudSyncIndicator from './CloudSyncIndicator'
+import UIModeSelector from './UIModeSelector'
 
 interface HeaderProps {
   user: { email?: string; displayName?: string } | null
@@ -240,6 +241,9 @@ const Header: React.FC<HeaderProps> = ({
                 Sync
               </Button>
             </div>
+
+            {/* Sélecteur de mode UI */}
+            <UIModeSelector />
 
             {/* Groupe : Paramètres */}
             <div className="flex items-center gap-1 border-l pl-1.5" style={{ borderColor: 'var(--border)' }}>
