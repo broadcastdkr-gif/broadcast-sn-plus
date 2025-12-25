@@ -1,0 +1,14 @@
+.env
+data/
+*.log
+*.db
+*.db-shm
+*.db-wal
+nginx/ssl/*
+!nginx/ssl/.gitkeep
+.DS_Store
+node_modules/
+dist/
+*.zip
+*.tar.gz
+

@@ -1,0 +1,30 @@
+[
+  {
+    "id": "grid-ttv-2025-weekly",
+    "channelId": "touba-tv",
+    "name": "Grille Touba TV 2025 – Officielle",
+    "type": "weekly",
+    "startDate": "2025-01-01",
+    "endDate": "2025-12-31",
+    "timezone": "Africa/Dakar",
+    "status": "published",
+    "version": 1,
+    "createdBy": "admin",
+    "createdAt": "2025-12-19T05:21:08.518Z",
+    "updatedAt": "2025-12-19T05:21:08.520Z"
+  },
+  {
+    "id": "grid-ttv-2025-ramadan",
+    "channelId": "touba-tv",
+    "name": "Grille Touba TV 2025 – Ramadan",
+    "type": "special",
+    "startDate": "2025-03-01",
+    "endDate": "2025-04-05",
+    "timezone": "Africa/Dakar",
+    "status": "published",
+    "version": 1,
+    "createdBy": "admin",
+    "createdAt": "2025-12-19T05:21:18.392Z",
+    "updatedAt": "2025-12-19T05:21:18.392Z"
+  }
+]

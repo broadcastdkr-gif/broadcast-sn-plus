@@ -1,0 +1,17 @@
+[
+  {
+    "id": "pRit0euTTSPKpVzhFsHnunmPr9a2",
+    "email": "gueye912005@gmail.com",
+    "displayName": "gueye912005@gmail.com",
+    "role": "PROGRAMMER",
+    "createdAt": "2025-12-19T05:23:17.567Z"
+  },
+  {
+    "id": "DPBAuguNezxZUktR_ZWO5",
+    "email": "admin@grilletv.local",
+    "displayName": "Administrateur",
+    "role": "ADMIN",
+    "passwordHash": "$2b$10$PBdtCdfInUUPY90ov1p9ney8RAyvTKEoDE3WpzXcjcBivdpe5c8UW",
+    "createdAt": "2025-12-22T18:15:50.395Z"
+  }
+]
