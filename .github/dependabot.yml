@@ -1,0 +1,60 @@
+version: 2
+updates:
+  # GrilleTV Pro V4 - Backend
+  - package-ecosystem: "npm"
+    directory: "/GrilleTV_Pro_V4/backend"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "grilletv-backend"
+
+  # GrilleTV Pro V4 - Frontend
+  - package-ecosystem: "npm"
+    directory: "/GrilleTV_Pro_V4/frontend"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "grilletv-frontend"
+
+  # Sunu Live Platform - API
+  - package-ecosystem: "npm"
+    directory: "/sunu-live-platform/api"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "sunu-live-api"
+
+  # Sunu Live Platform - Admin UI
+  - package-ecosystem: "npm"
+    directory: "/sunu-live-platform/admin-ui"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "sunu-live-admin-ui"
+
+  # Docker
+  - package-ecosystem: "docker"
+    directory: "/sunu-live-platform"
+    schedule:
+      interval: "weekly"
+    labels:
+      - "dependencies"
+      - "docker"
+
+  # GitHub Actions
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    labels:
+      - "dependencies"
+      - "github-actions"
+

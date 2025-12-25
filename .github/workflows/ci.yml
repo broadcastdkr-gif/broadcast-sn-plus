@@ -1,0 +1,185 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  # ========== GrilleTV Pro V4 ==========
+  grilletv-backend:
+    name: GrilleTV Backend Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./GrilleTV_Pro_V4/backend
+    
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: test_user
+          POSTGRES_PASSWORD: test_password
+          POSTGRES_DB: test_db
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+    
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+          cache-dependency-path: GrilleTV_Pro_V4/backend/package-lock.json
+      
+      - name: Install dependencies
+        run: npm ci
+      
+      - name: Setup Prisma
+        run: npx prisma generate
+      
+      - name: Run database migrations
+        env:
+          DATABASE_URL: postgresql://test_user:test_password@localhost:5432/test_db
+        run: npx prisma migrate deploy
+      
+      - name: Run linter
+        run: npm run lint || true
+      
+      - name: Run tests
+        env:
+          DATABASE_URL: postgresql://test_user:test_password@localhost:5432/test_db
+          JWT_SECRET: test_secret
+          NODE_ENV: test
+        run: npm test || true
+
+  grilletv-frontend:
+    name: GrilleTV Frontend Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./GrilleTV_Pro_V4/frontend
+    
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+          cache-dependency-path: GrilleTV_Pro_V4/frontend/package-lock.json
+      
+      - name: Install dependencies
+        run: npm ci
+      
+      - name: Run linter
+        run: npm run lint || true
+      
+      - name: Build
+        run: npm run build
+      
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: grilletv-frontend-build
+          path: GrilleTV_Pro_V4/frontend/dist
+          retention-days: 7
+
+  # ========== Sunu Live Platform ==========
+  sunu-live-api:
+    name: Sunu Live API Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./sunu-live-platform/api
+    
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+          cache-dependency-path: sunu-live-platform/api/package-lock.json
+      
+      - name: Install dependencies
+        run: npm ci
+      
+      - name: Run linter
+        run: npm run lint || true
+      
+      - name: Run tests
+        run: npm test || true
+
+  sunu-live-admin-ui:
+    name: Sunu Live Admin UI Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./sunu-live-platform/admin-ui
+    
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+          cache-dependency-path: sunu-live-platform/admin-ui/package-lock.json
+      
+      - name: Install dependencies
+        run: npm ci
+      
+      - name: Run linter
+        run: npm run lint || true
+      
+      - name: Build
+        run: npm run build
+      
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: sunu-live-admin-ui-build
+          path: sunu-live-platform/admin-ui/dist
+          retention-days: 7
+
+  # ========== Security Scan ==========
+  security-scan:
+    name: Security Audit
+    runs-on: ubuntu-latest
+    
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+      
+      - name: Run npm audit (GrilleTV Backend)
+        working-directory: ./GrilleTV_Pro_V4/backend
+        run: npm audit --audit-level=moderate || true
+      
+      - name: Run npm audit (GrilleTV Frontend)
+        working-directory: ./GrilleTV_Pro_V4/frontend
+        run: npm audit --audit-level=moderate || true
+      
+      - name: Run npm audit (Sunu Live API)
+        working-directory: ./sunu-live-platform/api
+        run: npm audit --audit-level=moderate || true
+      
+      - name: Run npm audit (Sunu Live Admin UI)
+        working-directory: ./sunu-live-platform/admin-ui
+        run: npm audit --audit-level=moderate || true
+

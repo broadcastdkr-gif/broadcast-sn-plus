@@ -1,0 +1,14 @@
+# <type>(<scope>): <description>
+
+# Types: feat, fix, docs, style, refactor, test, chore, perf, ci
+# Scope: api, ui, auth, db, config, docs (optionnel)
+
+# Exemples:
+# feat(api): ajout endpoint création grille
+# fix(ui): correction bug chargement programmes
+# docs(readme): mise à jour installation
+
+# <corps optionnel - description détaillée>
+
+# <footer optionnel - références issues>
+# Fixes #123
