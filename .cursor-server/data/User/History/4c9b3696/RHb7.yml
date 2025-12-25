@@ -1,0 +1,40 @@
+# Services de logging centralisé optionnels
+# Usage: docker compose -f docker-compose.yml -f docker-compose.logging.yml up -d
+
+services:
+  loki:
+    # Pin version to avoid breaking config changes in "latest"
+    image: grafana/loki:2.9.8
+    container_name: loki-iptv
+    restart: unless-stopped
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./monitoring/loki:/etc/loki
+      - loki-data:/loki
+    command: -config.file=/etc/loki/loki-config.yml
+    networks:
+      - logging
+
+  promtail:
+    # Pin version to match Loki
+    image: grafana/promtail:2.9.8
+    container_name: promtail-iptv
+    restart: unless-stopped
+    volumes:
+      - ./logs:/var/log/ovenmediaengine:ro
+      - ./monitoring/promtail:/etc/promtail
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    command: -config.file=/etc/promtail/config.yml
+    networks:
+      - logging
+    depends_on:
+      - loki
+
+volumes:
+  loki-data:
+
+networks:
+  logging:
+    driver: bridge

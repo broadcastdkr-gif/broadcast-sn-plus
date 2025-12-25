@@ -1,0 +1,234 @@
+services:
+  # MediaMTX - Ingest & Republish
+  mediamtx:
+    image: bluenviron/mediamtx:latest
+    container_name: mediamtx
+    restart: unless-stopped
+    ports:
+      - "1935:1935"
+      - "6000:6000"
+      - "7000:7000"
+      - "9997:9997"
+    volumes:
+      - mediamtx-config:/config
+      - ./data/logs:/var/log/mediamtx
+    working_dir: /config
+    command: mediamtx
+    networks:
+      - streaming
+    healthcheck:
+      test: ["CMD-SHELL", "wget --quiet --tries=1 --spider http://localhost:9997/metrics || exit 0"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # MediaMTX Config Init - Create config file directly in volume
+  mediamtx-config-init:
+    image: alpine:latest
+    container_name: mediamtx-config-init
+    volumes:
+      - mediamtx-config:/config
+    command:
+      - sh
+      - -c
+      - |
+        echo 'logLevel: info' > /config/mediamtx.yml
+        echo 'logDestinations:' >> /config/mediamtx.yml
+        echo '  - stdout' >> /config/mediamtx.yml
+        echo 'rtmp: true' >> /config/mediamtx.yml
+        echo 'rtmpAddress: :1935' >> /config/mediamtx.yml
+        echo 'srt: true' >> /config/mediamtx.yml
+        echo 'srtAddress: :6000' >> /config/mediamtx.yml
+        echo 'metrics: true' >> /config/mediamtx.yml
+        echo 'metricsAddress: :9997' >> /config/mediamtx.yml
+        echo 'paths:' >> /config/mediamtx.yml
+        echo '  all:' >> /config/mediamtx.yml
+        echo '    source: publisher' >> /config/mediamtx.yml
+        echo '    sourceOnDemand: true' >> /config/mediamtx.yml
+        echo '    sourceOnDemandStartTimeout: 10s' >> /config/mediamtx.yml
+        echo '    sourceOnDemandCloseAfter: 10s' >> /config/mediamtx.yml
+    profiles:
+      - init
+
+  # Node.js API - Orchestration
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    container_name: sunu-api
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    environment:
+      - NODE_ENV=production
+      - PORT=3001
+      - DATABASE_PATH=/data/db/streams.db
+      - MEDIAMTX_RTMP_URL=rtmp://mediamtx:1935
+      - MEDIAMTX_SRT_URL=srt://mediamtx:6000
+      - HLS_OUTPUT_DIR=/data/hls
+      - LOGS_DIR=/data/logs
+      - ADMIN_USER=${ADMIN_USER:-admin}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD}
+      - JWT_SECRET=${JWT_SECRET}
+    volumes:
+      - ./data/hls:/data/hls
+      - ./data/logs:/data/logs
+      - ./data/db:/data/db
+      - ./data/fallback:/data/fallback
+      - ./data/recordings:/data/recordings
+    networks:
+      - streaming
+    depends_on:
+      mediamtx:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3001/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # React Admin UI
+  admin-ui:
+    build:
+      context: ./admin-ui
+      dockerfile: Dockerfile
+    container_name: sunu-admin-ui
+    restart: unless-stopped
+    environment:
+      - REACT_APP_API_URL=/api
+      - REACT_APP_GRAFANA_URL=/grafana
+    networks:
+      - streaming
+    depends_on:
+      - api
+
+  # Nginx - Reverse Proxy + HLS Delivery
+  nginx:
+    image: nginx:alpine
+    container_name: sunu-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./data/hls:/var/www/hls:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - ./nginx/fallback:/var/www/fallback:ro
+    networks:
+      - streaming
+    depends_on:
+      - admin-ui
+      - api
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # Prometheus - Metrics Collection
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: sunu-prometheus
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+    networks:
+      - streaming
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:9090/-/healthy"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # Grafana - Visualization
+  grafana:
+    image: grafana/grafana:latest
+    container_name: sunu-grafana
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD}
+      - GF_SERVER_ROOT_URL=%(protocol)s://%(domain)s:%(http_port)s/grafana/
+      - GF_SERVER_SERVE_FROM_SUB_PATH=true
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./grafana/datasources:/etc/grafana/provisioning/datasources:ro
+    networks:
+      - streaming
+    depends_on:
+      - prometheus
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # cAdvisor - Container Metrics
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:latest
+    container_name: sunu-cadvisor
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    privileged: true
+    networks:
+      - streaming
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8080/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # Node Exporter - System Metrics
+  node-exporter:
+    image: prom/node-exporter:latest
+    container_name: sunu-node-exporter
+    restart: unless-stopped
+    ports:
+      - "9100:9100"
+    command:
+      - '--path.procfs=/host/proc'
+      - '--path.sysfs=/host/sys'
+      - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)'
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+    networks:
+      - streaming
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:9100/metrics"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  prometheus-data:
+  grafana-data:
+  mediamtx-config:
+
+networks:
+  streaming:
+    driver: bridge
+

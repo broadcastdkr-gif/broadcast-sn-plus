@@ -1,0 +1,57 @@
+services:
+  ovenmediaengine:
+    image: airensoft/ovenmediaengine:latest
+    container_name: ome-iptv
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./conf:/opt/ovenmediaengine/bin/origin_conf
+      - ./logs:/var/log/ovenmediaengine
+      - ./record:/opt/ovenmediaengine/record
+      - ./data:/opt/ovenmediaengine/data
+    environment:
+      - TZ=Europe/Paris
+    cap_add:
+      - SYS_NICE
+    ulimits:
+      memlock: -1
+      stack: 67108864
+    shm_size: '2gb'
+    healthcheck:
+      test: ["CMD", "curl", "-f", "-u", "admin:ome-iptv-2025", "http://localhost:8081/v1/stats/current"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  nginx-web:
+    image: nginx:alpine
+    container_name: nginx-web-iptv
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./web:/usr/share/nginx/html:ro
+      - ./nginx/web.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - ovenmediaengine
+
+  nginx-proxy-manager:
+    image: jc21/nginx-proxy-manager:latest
+    container_name: npm-iptv
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "81:81"
+    # Permet à NPM (en bridge) d'atteindre des services en network_mode:host via host-gateway.
+    # Dans NPM, utilisez "host.docker.internal" comme upstream (ex: port 8080).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./npm/data:/data
+      - ./npm/letsencrypt:/etc/letsencrypt
+    environment:
+      - TZ=Europe/Paris
+    depends_on:
+      - ovenmediaengine
+      - nginx-web

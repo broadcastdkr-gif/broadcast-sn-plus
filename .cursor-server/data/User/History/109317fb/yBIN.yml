@@ -1,0 +1,48 @@
+# MediaMTX Configuration
+# Production-ready config for RTMP & SRT ingest/republish
+
+# General settings
+logLevel: info
+logDestinations: [file, stdout]
+logFile: /var/log/mediamtx/mediamtx.log
+
+# RTMP server
+rtmp: yes
+rtmpAddress: :1935
+rtmpEncryption: no
+
+# SRT server
+srt: yes
+srtAddress: :6000
+srtEncryption: no
+
+# Metrics
+metrics: yes
+metricsAddress: :9997
+
+# Paths configuration
+# Dynamic paths will be created automatically
+paths:
+  # Default path for RTMP ingest
+  all:
+    source: publisher
+    sourceOnDemand: yes
+    sourceOnDemandStartTimeout: 10s
+    sourceOnDemandCloseAfter: 10s
+
+  # SRT ingest path
+  srt:
+    source: publisher
+    sourceOnDemand: yes
+    sourceOnDemandStartTimeout: 10s
+    sourceOnDemandCloseAfter: 10s
+
+  # RTMP ingest path
+  rtmp:
+    source: publisher
+    sourceOnDemand: yes
+    sourceOnDemandStartTimeout: 10s
+    sourceOnDemandCloseAfter: 10s
+
+# Authentication (optional - handled by streamKey in API)
+# authHTTPAddress: http://api:3001/api/auth/stream

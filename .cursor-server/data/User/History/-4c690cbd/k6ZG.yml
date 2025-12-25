@@ -1,0 +1,67 @@
+version: '3.8'
+
+services:
+  # OvenMediaEngine - Serveur de streaming principal
+  ovenmediaengine:
+    image: airensoft/ovenmediaengine:latest
+    container_name: webtv-ome
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./ome/conf:/opt/ovenmediaengine/bin/origin_conf
+      - ./ome/logs:/var/log/ovenmediaengine
+      - ./ome/record:/opt/ovenmediaengine/record
+      - ./ome/data:/opt/ovenmediaengine/data
+    environment:
+      - OME_HOST_IP=${OME_HOST_IP:-}
+    cap_add:
+      - SYS_NICE
+    ulimits:
+      memlock: -1
+      stack: 67108864
+    shm_size: '2gb'
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/v1/stats/current"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # ErsatzTV - Playout et automation 24/7
+  ersatztv:
+    image: jasonbenett/ersatztv:latest
+    container_name: webtv-ersatztv
+    restart: unless-stopped
+    ports:
+      - "8409:8409"
+    volumes:
+      - ./ersatztv/config:/config
+      - ./ersatztv/media:/media
+      - ./ersatztv/ffmpeg:/ffmpeg
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Europe/Paris
+    depends_on:
+      - ovenmediaengine
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8409/api/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # Nginx - Reverse proxy et serveur web pour le lecteur
+  nginx:
+    image: nginx:alpine
+    container_name: webtv-nginx
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/html:/usr/share/nginx/html:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - ovenmediaengine
+      - ersatztv

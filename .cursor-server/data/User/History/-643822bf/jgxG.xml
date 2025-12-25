@@ -1,0 +1,1016 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Server version="8">
+	<Name>OvenMediaEngine IPTV Server</Name>
+	<Type>origin</Type>
+	<IP>*</IP>
+	
+	<Bind>
+		<Managers>
+			<API>
+				<Port>8080</Port>
+				<WorkerCount>1</WorkerCount>
+			</API>
+		</Managers>
+		
+		<Providers>
+			<RTMP>
+				<Port>1935</Port>
+				<WorkerCount>1</WorkerCount>
+			</RTMP>
+			<SRT>
+				<Port>9000</Port>
+				<WorkerCount>1</WorkerCount>
+			</SRT>
+		</Providers>
+		
+		<Publishers>
+			<LLHLS>
+				<Port>3333</Port>
+				<TLSPort>3334</TLSPort>
+				<WorkerCount>1</WorkerCount>
+			</LLHLS>
+			<WebRTC>
+				<Signalling>
+					<Port>3333</Port>
+					<TLSPort>3334</TLSPort>
+					<WorkerCount>1</WorkerCount>
+				</Signalling>
+				<IceCandidates>
+					<IceCandidate>*:10000-10010/udp</IceCandidate>
+					<TcpRelay>*:3478</TcpRelay>
+				</IceCandidates>
+			</WebRTC>
+		</Publishers>
+	</Bind>
+	
+	<Managers>
+		<Host>
+			<Names>
+				<Name>*</Name>
+			</Names>
+		</Host>
+		<API>
+			<AccessToken>admin:ome-iptv-2025</AccessToken>
+			<CrossDomains>
+				<Url>*</Url>
+			</CrossDomains>
+		</API>
+	</Managers>
+	
+	<VirtualHosts>
+		<VirtualHost>
+			<Name>app</Name>
+			
+			<Applications>
+			<!-- Application stream1 -->
+			<Application>
+				<Name>stream1</Name>
+				<Type>live</Type>
+				<OutputProfiles>
+					<OutputProfile>
+						<Name>bypass</Name>
+						<OutputStreamName>stream</OutputStreamName>
+						<Encodes>
+							<Encode>
+								<Name>bypass_video</Name>
+								<Codec>vp8</Codec>
+								<Bitrate>0</Bitrate>
+								<Framerate>0</Framerate>
+								<Width>0</Width>
+								<Height>0</Height>
+							</Encode>
+							<Encode>
+								<Name>bypass_audio</Name>
+								<Codec>opus</Codec>
+								<Bitrate>0</Bitrate>
+								<Samplerate>0</Samplerate>
+								<Channel>0</Channel>
+							</Encode>
+						</Encodes>
+					</OutputProfile>
+				</OutputProfiles>
+				<Publishers>
+					<HLS><OriginMode>true</OriginMode></HLS>
+					<LLHLS><OriginMode>true</OriginMode></LLHLS>
+					<DASH><OriginMode>true</OriginMode></DASH>
+					
+					<!-- YouTube RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://a.rtmp.youtube.com/live2</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>YouTube</StreamName>
+					</Push>
+					-->
+					
+					<!-- Facebook RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live-api-s.facebook.com:80/rtmp</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Facebook</StreamName>
+					</Push>
+					-->
+					
+					<!-- Twitch RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.twitch.tv/app</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Twitch</StreamName>
+					</Push>
+					-->
+					
+					<!-- TikTok RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.tiktok.com/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>TikTok</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://votre-serveur.com:1935/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>CustomRTMP</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom SRT -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>srt://votre-serveur.com:9000</Url>
+						<Protocol>srt</Protocol>
+						<StreamName>CustomSRT</StreamName>
+					</Push>
+					-->
+				</Publishers>
+			</Application>
+			
+			<!-- Application stream2 -->
+			<Application>
+				<Name>stream2</Name>
+				<Type>live</Type>
+				<OutputStreamName>stream</OutputStreamName>
+				<OutputProfiles>
+					<OutputProfile>
+						<Name>bypass</Name>
+						<OutputStreamName>stream</OutputStreamName>
+						<Encodes>
+							<Encode>
+								<Name>bypass_video</Name>
+								<Codec>vp8</Codec>
+								<Bitrate>0</Bitrate>
+								<Framerate>0</Framerate>
+								<Width>0</Width>
+								<Height>0</Height>
+							</Encode>
+							<Encode>
+								<Name>bypass_audio</Name>
+								<Codec>opus</Codec>
+								<Bitrate>0</Bitrate>
+								<Samplerate>0</Samplerate>
+								<Channel>0</Channel>
+							</Encode>
+						</Encodes>
+					</OutputProfile>
+				</OutputProfiles>
+				<Publishers>
+					<HLS><OriginMode>true</OriginMode></HLS>
+					<LLHLS><OriginMode>true</OriginMode></LLHLS>
+					<DASH><OriginMode>true</OriginMode></DASH>
+					
+					<!-- YouTube RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://a.rtmp.youtube.com/live2</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>YouTube</StreamName>
+					</Push>
+					-->
+					
+					<!-- Facebook RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live-api-s.facebook.com:80/rtmp</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Facebook</StreamName>
+					</Push>
+					-->
+					
+					<!-- Twitch RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.twitch.tv/app</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Twitch</StreamName>
+					</Push>
+					-->
+					
+					<!-- TikTok RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.tiktok.com/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>TikTok</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://votre-serveur.com:1935/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>CustomRTMP</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom SRT -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>srt://votre-serveur.com:9000</Url>
+						<Protocol>srt</Protocol>
+						<StreamName>CustomSRT</StreamName>
+					</Push>
+					-->
+				</Publishers>
+			</Application>
+			
+			<!-- Application stream3 -->
+			<Application>
+				<Name>stream3</Name>
+				<Type>live</Type>
+				<OutputStreamName>stream</OutputStreamName>
+				<OutputProfiles>
+					<OutputProfile>
+						<Name>bypass</Name>
+						<OutputStreamName>stream</OutputStreamName>
+						<Encodes>
+							<Encode>
+								<Name>bypass_video</Name>
+								<Codec>vp8</Codec>
+								<Bitrate>0</Bitrate>
+								<Framerate>0</Framerate>
+								<Width>0</Width>
+								<Height>0</Height>
+							</Encode>
+							<Encode>
+								<Name>bypass_audio</Name>
+								<Codec>opus</Codec>
+								<Bitrate>0</Bitrate>
+								<Samplerate>0</Samplerate>
+								<Channel>0</Channel>
+							</Encode>
+						</Encodes>
+					</OutputProfile>
+				</OutputProfiles>
+				<Publishers>
+					<HLS><OriginMode>true</OriginMode></HLS>
+					<LLHLS><OriginMode>true</OriginMode></LLHLS>
+					<DASH><OriginMode>true</OriginMode></DASH>
+					
+					<!-- YouTube RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://a.rtmp.youtube.com/live2</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>YouTube</StreamName>
+					</Push>
+					-->
+					
+					<!-- Facebook RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live-api-s.facebook.com:80/rtmp</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Facebook</StreamName>
+					</Push>
+					-->
+					
+					<!-- Twitch RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.twitch.tv/app</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Twitch</StreamName>
+					</Push>
+					-->
+					
+					<!-- TikTok RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.tiktok.com/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>TikTok</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://votre-serveur.com:1935/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>CustomRTMP</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom SRT -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>srt://votre-serveur.com:9000</Url>
+						<Protocol>srt</Protocol>
+						<StreamName>CustomSRT</StreamName>
+					</Push>
+					-->
+				</Publishers>
+			</Application>
+			
+			<!-- Application stream4 -->
+			<Application>
+				<Name>stream4</Name>
+				<Type>live</Type>
+				<OutputStreamName>stream</OutputStreamName>
+				<OutputProfiles>
+					<OutputProfile>
+						<Name>bypass</Name>
+						<OutputStreamName>stream</OutputStreamName>
+						<Encodes>
+							<Encode>
+								<Name>bypass_video</Name>
+								<Codec>vp8</Codec>
+								<Bitrate>0</Bitrate>
+								<Framerate>0</Framerate>
+								<Width>0</Width>
+								<Height>0</Height>
+							</Encode>
+							<Encode>
+								<Name>bypass_audio</Name>
+								<Codec>opus</Codec>
+								<Bitrate>0</Bitrate>
+								<Samplerate>0</Samplerate>
+								<Channel>0</Channel>
+							</Encode>
+						</Encodes>
+					</OutputProfile>
+				</OutputProfiles>
+				<Publishers>
+					<HLS><OriginMode>true</OriginMode></HLS>
+					<LLHLS><OriginMode>true</OriginMode></LLHLS>
+					<DASH><OriginMode>true</OriginMode></DASH>
+					
+					<!-- YouTube RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://a.rtmp.youtube.com/live2</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>YouTube</StreamName>
+					</Push>
+					-->
+					
+					<!-- Facebook RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live-api-s.facebook.com:80/rtmp</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Facebook</StreamName>
+					</Push>
+					-->
+					
+					<!-- Twitch RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.twitch.tv/app</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Twitch</StreamName>
+					</Push>
+					-->
+					
+					<!-- TikTok RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.tiktok.com/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>TikTok</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://votre-serveur.com:1935/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>CustomRTMP</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom SRT -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>srt://votre-serveur.com:9000</Url>
+						<Protocol>srt</Protocol>
+						<StreamName>CustomSRT</StreamName>
+					</Push>
+					-->
+				</Publishers>
+			</Application>
+			
+			<!-- Application stream5 -->
+			<Application>
+				<Name>stream5</Name>
+				<Type>live</Type>
+				<OutputStreamName>stream</OutputStreamName>
+				<OutputProfiles>
+					<OutputProfile>
+						<Name>bypass</Name>
+						<OutputStreamName>stream</OutputStreamName>
+						<Encodes>
+							<Encode>
+								<Name>bypass_video</Name>
+								<Codec>vp8</Codec>
+								<Bitrate>0</Bitrate>
+								<Framerate>0</Framerate>
+								<Width>0</Width>
+								<Height>0</Height>
+							</Encode>
+							<Encode>
+								<Name>bypass_audio</Name>
+								<Codec>opus</Codec>
+								<Bitrate>0</Bitrate>
+								<Samplerate>0</Samplerate>
+								<Channel>0</Channel>
+							</Encode>
+						</Encodes>
+					</OutputProfile>
+				</OutputProfiles>
+				<Publishers>
+					<HLS><OriginMode>true</OriginMode></HLS>
+					<LLHLS><OriginMode>true</OriginMode></LLHLS>
+					<DASH><OriginMode>true</OriginMode></DASH>
+					
+					<!-- YouTube RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://a.rtmp.youtube.com/live2</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>YouTube</StreamName>
+					</Push>
+					-->
+					
+					<!-- Facebook RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live-api-s.facebook.com:80/rtmp</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Facebook</StreamName>
+					</Push>
+					-->
+					
+					<!-- Twitch RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.twitch.tv/app</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Twitch</StreamName>
+					</Push>
+					-->
+					
+					<!-- TikTok RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.tiktok.com/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>TikTok</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://votre-serveur.com:1935/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>CustomRTMP</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom SRT -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>srt://votre-serveur.com:9000</Url>
+						<Protocol>srt</Protocol>
+						<StreamName>CustomSRT</StreamName>
+					</Push>
+					-->
+				</Publishers>
+			</Application>
+			
+			<!-- Application stream6 -->
+			<Application>
+				<Name>stream6</Name>
+				<Type>live</Type>
+				<OutputStreamName>stream</OutputStreamName>
+				<OutputProfiles>
+					<OutputProfile>
+						<Name>bypass</Name>
+						<OutputStreamName>stream</OutputStreamName>
+						<Encodes>
+							<Encode>
+								<Name>bypass_video</Name>
+								<Codec>vp8</Codec>
+								<Bitrate>0</Bitrate>
+								<Framerate>0</Framerate>
+								<Width>0</Width>
+								<Height>0</Height>
+							</Encode>
+							<Encode>
+								<Name>bypass_audio</Name>
+								<Codec>opus</Codec>
+								<Bitrate>0</Bitrate>
+								<Samplerate>0</Samplerate>
+								<Channel>0</Channel>
+							</Encode>
+						</Encodes>
+					</OutputProfile>
+				</OutputProfiles>
+				<Publishers>
+					<HLS><OriginMode>true</OriginMode></HLS>
+					<LLHLS><OriginMode>true</OriginMode></LLHLS>
+					<DASH><OriginMode>true</OriginMode></DASH>
+					
+					<!-- YouTube RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://a.rtmp.youtube.com/live2</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>YouTube</StreamName>
+					</Push>
+					-->
+					
+					<!-- Facebook RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live-api-s.facebook.com:80/rtmp</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Facebook</StreamName>
+					</Push>
+					-->
+					
+					<!-- Twitch RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.twitch.tv/app</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Twitch</StreamName>
+					</Push>
+					-->
+					
+					<!-- TikTok RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.tiktok.com/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>TikTok</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://votre-serveur.com:1935/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>CustomRTMP</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom SRT -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>srt://votre-serveur.com:9000</Url>
+						<Protocol>srt</Protocol>
+						<StreamName>CustomSRT</StreamName>
+					</Push>
+					-->
+				</Publishers>
+			</Application>
+			
+			<!-- Application stream7 -->
+			<Application>
+				<Name>stream7</Name>
+				<Type>live</Type>
+				<OutputStreamName>stream</OutputStreamName>
+				<OutputProfiles>
+					<OutputProfile>
+						<Name>bypass</Name>
+						<OutputStreamName>stream</OutputStreamName>
+						<Encodes>
+							<Encode>
+								<Name>bypass_video</Name>
+								<Codec>vp8</Codec>
+								<Bitrate>0</Bitrate>
+								<Framerate>0</Framerate>
+								<Width>0</Width>
+								<Height>0</Height>
+							</Encode>
+							<Encode>
+								<Name>bypass_audio</Name>
+								<Codec>opus</Codec>
+								<Bitrate>0</Bitrate>
+								<Samplerate>0</Samplerate>
+								<Channel>0</Channel>
+							</Encode>
+						</Encodes>
+					</OutputProfile>
+				</OutputProfiles>
+				<Publishers>
+					<HLS><OriginMode>true</OriginMode></HLS>
+					<LLHLS><OriginMode>true</OriginMode></LLHLS>
+					<DASH><OriginMode>true</OriginMode></DASH>
+					
+					<!-- YouTube RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://a.rtmp.youtube.com/live2</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>YouTube</StreamName>
+					</Push>
+					-->
+					
+					<!-- Facebook RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live-api-s.facebook.com:80/rtmp</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Facebook</StreamName>
+					</Push>
+					-->
+					
+					<!-- Twitch RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.twitch.tv/app</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Twitch</StreamName>
+					</Push>
+					-->
+					
+					<!-- TikTok RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.tiktok.com/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>TikTok</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://votre-serveur.com:1935/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>CustomRTMP</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom SRT -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>srt://votre-serveur.com:9000</Url>
+						<Protocol>srt</Protocol>
+						<StreamName>CustomSRT</StreamName>
+					</Push>
+					-->
+				</Publishers>
+			</Application>
+			
+			<!-- Application stream8 -->
+			<Application>
+				<Name>stream8</Name>
+				<Type>live</Type>
+				<OutputStreamName>stream</OutputStreamName>
+				<OutputProfiles>
+					<OutputProfile>
+						<Name>bypass</Name>
+						<OutputStreamName>stream</OutputStreamName>
+						<Encodes>
+							<Encode>
+								<Name>bypass_video</Name>
+								<Codec>vp8</Codec>
+								<Bitrate>0</Bitrate>
+								<Framerate>0</Framerate>
+								<Width>0</Width>
+								<Height>0</Height>
+							</Encode>
+							<Encode>
+								<Name>bypass_audio</Name>
+								<Codec>opus</Codec>
+								<Bitrate>0</Bitrate>
+								<Samplerate>0</Samplerate>
+								<Channel>0</Channel>
+							</Encode>
+						</Encodes>
+					</OutputProfile>
+				</OutputProfiles>
+				<Publishers>
+					<HLS><OriginMode>true</OriginMode></HLS>
+					<LLHLS><OriginMode>true</OriginMode></LLHLS>
+					<DASH><OriginMode>true</OriginMode></DASH>
+					
+					<!-- YouTube RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://a.rtmp.youtube.com/live2</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>YouTube</StreamName>
+					</Push>
+					-->
+					
+					<!-- Facebook RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live-api-s.facebook.com:80/rtmp</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Facebook</StreamName>
+					</Push>
+					-->
+					
+					<!-- Twitch RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.twitch.tv/app</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Twitch</StreamName>
+					</Push>
+					-->
+					
+					<!-- TikTok RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.tiktok.com/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>TikTok</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://votre-serveur.com:1935/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>CustomRTMP</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom SRT -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>srt://votre-serveur.com:9000</Url>
+						<Protocol>srt</Protocol>
+						<StreamName>CustomSRT</StreamName>
+					</Push>
+					-->
+				</Publishers>
+			</Application>
+			
+			<!-- Application stream9 -->
+			<Application>
+				<Name>stream9</Name>
+				<Type>live</Type>
+				<OutputStreamName>stream</OutputStreamName>
+				<OutputProfiles>
+					<OutputProfile>
+						<Name>bypass</Name>
+						<OutputStreamName>stream</OutputStreamName>
+						<Encodes>
+							<Encode>
+								<Name>bypass_video</Name>
+								<Codec>vp8</Codec>
+								<Bitrate>0</Bitrate>
+								<Framerate>0</Framerate>
+								<Width>0</Width>
+								<Height>0</Height>
+							</Encode>
+							<Encode>
+								<Name>bypass_audio</Name>
+								<Codec>opus</Codec>
+								<Bitrate>0</Bitrate>
+								<Samplerate>0</Samplerate>
+								<Channel>0</Channel>
+							</Encode>
+						</Encodes>
+					</OutputProfile>
+				</OutputProfiles>
+				<Publishers>
+					<HLS><OriginMode>true</OriginMode></HLS>
+					<LLHLS><OriginMode>true</OriginMode></LLHLS>
+					<DASH><OriginMode>true</OriginMode></DASH>
+					
+					<!-- YouTube RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://a.rtmp.youtube.com/live2</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>YouTube</StreamName>
+					</Push>
+					-->
+					
+					<!-- Facebook RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live-api-s.facebook.com:80/rtmp</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Facebook</StreamName>
+					</Push>
+					-->
+					
+					<!-- Twitch RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.twitch.tv/app</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Twitch</StreamName>
+					</Push>
+					-->
+					
+					<!-- TikTok RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.tiktok.com/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>TikTok</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://votre-serveur.com:1935/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>CustomRTMP</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom SRT -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>srt://votre-serveur.com:9000</Url>
+						<Protocol>srt</Protocol>
+						<StreamName>CustomSRT</StreamName>
+					</Push>
+					-->
+				</Publishers>
+			</Application>
+			
+			<!-- Application stream10 -->
+			<Application>
+				<Name>stream10</Name>
+				<Type>live</Type>
+				<OutputStreamName>stream</OutputStreamName>
+				<OutputProfiles>
+					<OutputProfile>
+						<Name>bypass</Name>
+						<OutputStreamName>stream</OutputStreamName>
+						<Encodes>
+							<Encode>
+								<Name>bypass_video</Name>
+								<Codec>vp8</Codec>
+								<Bitrate>0</Bitrate>
+								<Framerate>0</Framerate>
+								<Width>0</Width>
+								<Height>0</Height>
+							</Encode>
+							<Encode>
+								<Name>bypass_audio</Name>
+								<Codec>opus</Codec>
+								<Bitrate>0</Bitrate>
+								<Samplerate>0</Samplerate>
+								<Channel>0</Channel>
+							</Encode>
+						</Encodes>
+					</OutputProfile>
+				</OutputProfiles>
+				<Publishers>
+					<HLS><OriginMode>true</OriginMode></HLS>
+					<LLHLS><OriginMode>true</OriginMode></LLHLS>
+					<DASH><OriginMode>true</OriginMode></DASH>
+					
+					<!-- YouTube RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://a.rtmp.youtube.com/live2</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>YouTube</StreamName>
+					</Push>
+					-->
+					
+					<!-- Facebook RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live-api-s.facebook.com:80/rtmp</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Facebook</StreamName>
+					</Push>
+					-->
+					
+					<!-- Twitch RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.twitch.tv/app</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Twitch</StreamName>
+					</Push>
+					-->
+					
+					<!-- TikTok RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.tiktok.com/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>TikTok</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://votre-serveur.com:1935/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>CustomRTMP</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom SRT -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>srt://votre-serveur.com:9000</Url>
+						<Protocol>srt</Protocol>
+						<StreamName>CustomSRT</StreamName>
+					</Push>
+					-->
+				</Publishers>
+			</Application>
+			</Applications>
+		</VirtualHost>
+	</VirtualHosts>
+</Server>

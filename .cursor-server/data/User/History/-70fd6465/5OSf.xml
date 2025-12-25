@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+
+<Server version="8">
+	<Name>OvenMediaEngine</Name>
+	<Type>origin</Type>
+	<IP>*</IP>
+	<PrivacyProtection>false</PrivacyProtection>
+	<StunServer>stun.ovenmediaengine.com:13478</StunServer>
+
+	<Modules>
+		<HTTP2><Enable>true</Enable></HTTP2>
+		<LLHLS><Enable>true</Enable></LLHLS>
+		<P2P>
+			<Enable>false</Enable>
+			<MaxClientPeersPerHostPeer>2</MaxClientPeersPerHostPeer>
+		</P2P>
+	</Modules>
+
+	<Bind>
+		<Providers>
+			<RTSPC><WorkerCount>1</WorkerCount></RTSPC>
+			<OVT><WorkerCount>1</WorkerCount></OVT>
+			<RTMP>
+				<Port>${env:OME_RTMP_PROV_PORT:1935}</Port>
+				<WorkerCount>1</WorkerCount>
+			</RTMP>
+			<SRT>
+				<Port>${env:OME_SRT_PROV_PORT:9999}</Port>
+				<WorkerCount>1</WorkerCount>
+			</SRT>
+			<WebRTC>
+				<Signalling>
+					<Port>${env:OME_WEBRTC_SIGNALLING_PORT:3333}</Port>
+					<TLSPort>${env:OME_WEBRTC_SIGNALLING_TLS_PORT:3334}</TLSPort>
+					<WorkerCount>1</WorkerCount>
+				</Signalling>
+				<IceCandidates>
+					<IceCandidate>${env:OME_HOST_IP:*}:${env:OME_WEBRTC_CANDIDATE_PORT:10000-10004/udp}</IceCandidate>
+					<TcpRelay>${env:OME_HOST_IP:*}:${env:OME_WEBRTC_TCP_RELAY_PORT:3478}</TcpRelay>
+					<TcpForce>true</TcpForce>
+					<TcpRelayWorkerCount>1</TcpRelayWorkerCount>
+				</IceCandidates>
+			</WebRTC>
+		</Providers>
+
+		<Publishers>
+			<OVT>
+				<Port>${env:OME_ORIGIN_PORT:9000}</Port>
+				<WorkerCount>1</WorkerCount>
+			</OVT>
+			<LLHLS>
+				<Port>${env:OME_LLHLS_STREAM_PORT:3333}</Port>
+				<TLSPort>${env:OME_LLHLS_STREAM_TLS_PORT:3334}</TLSPort>
+				<WorkerCount>1</WorkerCount>
+			</LLHLS>
+			<WebRTC>
+				<Signalling>
+					<Port>${env:OME_WEBRTC_SIGNALLING_PORT:3333}</Port>
+					<TLSPort>${env:OME_WEBRTC_SIGNALLING_TLS_PORT:3334}</TLSPort>
+					<WorkerCount>1</WorkerCount>
+				</Signalling>
+				<IceCandidates>
+					<IceCandidate>${env:OME_HOST_IP:*}:${env:OME_WEBRTC_CANDIDATE_PORT:10000-10004/udp}</IceCandidate>
+					<TcpRelay>${env:OME_HOST_IP:*}:${env:OME_WEBRTC_TCP_RELAY_PORT:3478}</TcpRelay>
+					<TcpForce>true</TcpForce>
+					<TcpRelayWorkerCount>1</TcpRelayWorkerCount>
+				</IceCandidates>
+			</WebRTC>
+		</Publishers>
+	</Bind>
+
+	<VirtualHosts>
+		<VirtualHost>
+			<Name>default</Name>
+			<HostNames><HostName>*</HostName></HostNames>
+
+			<Publishers>
+				<OriginMap>
+					<Map>
+						<Name>default</Name>
+						<OriginURLs>
+							<Url>ovt://${env:OME_ORIGIN_URL:localhost:9000}</Url>
+						</OriginURLs>
+					</Map>
+				</OriginMap>
+				<OVT />
+				<WebRTC>
+					<Timeout>30000</Timeout>
+					<CrossDomains><Url>*</Url></CrossDomains>
+				</WebRTC>
+				<RTMP />
+				<SRT />
+				<RTSPPull />
+				<Schedule>
+					<MediaRootDir>/opt/ovenmediaengine/media</MediaRootDir>
+					<ScheduleFilesDir>/opt/ovenmediaengine/media</ScheduleFilesDir>
+				</Schedule>
+			</Publishers>
+			<Origins>
+				<Origin>
+					<Name>defaultOrigin</Name>
+					<Applications>
+						<Application>
+							<Name>app</Name>
+							<Type>live</Type>
+							<OutputProfiles>
+								<OutputProfile>
+									<Name>origin</Name>
+									<Encodes>
+										<Video>
+											<Name>video_hevc</Name>
+											<Codec>h265</Codec>
+											<Bitrate>5000000</Bitrate>
+											<Framerate>30</Framerate>
+											<Width>1920</Width>
+											<Height>1080</Height>
+											<Preset>veryfast</Preset>
+											<Profile>main10</Profile>
+										</Video>
+										<Audio>
+											<Name>aac_audio</Name>
+											<Codec>aac</Codec>
+											<Bitrate>128000</Bitrate>
+											<Samplerate>48000</Samplerate>
+											<Channel>2</Channel>
+										</Audio>
+									</Encodes>
+								</OutputProfile>
+							</OutputProfiles>
+						</Application>
+					</Applications>
+				</Origin>
+			</Origins>
+		</VirtualHost>
+	</VirtualHosts>
+</Server>

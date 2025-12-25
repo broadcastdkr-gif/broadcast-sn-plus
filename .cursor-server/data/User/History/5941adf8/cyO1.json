@@ -1,0 +1,36 @@
+{
+    "roo-cline.allowedCommands": [
+        "npm test",
+        "npm install",
+        "tsc",
+        "git log",
+        "git diff",
+        "git show"
+    ],
+    "github.copilot.advanced": {
+        "authProvider": "github"
+    },
+    "[css]": {
+        "editor.defaultFormatter": "vscode.css-language-features"
+    },
+    "remote.SSH.remotePlatform": {
+        "168.231.81.251": "linux",
+        "51.75.204.180": "linux",
+        "ovh-vps": "linux",
+        "ssh root@82.29.170.136": "linux",
+        "ssh root@168.231.81.251": "linux",
+        "ssh broadcastsn@192.168.1.16": "linux",
+        "ssh root@51.75.204.180": "linux",
+        "ssh admin@51.75.204.180": "linux",
+        "ssh debian@51.75.204.180": "linux",
+        "ssh ubuntu@51.75.204.180": "linux"
+    },
+    "redhat.telemetry.enabled": true,
+    "java.imports.gradle.wrapper.checksums": [
+        {
+            "sha256": "7e30a48d5fe5bce7f3f492df9e42a74448052ec6030ef30cc19b77a7250b5c13",
+            "allowed": true
+        }
+    ],
+    "chatgpt.cliExecutable": ""
+}

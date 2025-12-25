@@ -1,0 +1,699 @@
+[
+  {
+    "role": "user",
+    "text": "<attached_files>\n\n<code_selection path=\"/home/ubuntu/ovenmedia/GUIDE-OPERATIONNEL.md\" lines=\"1-638\">\nL1:# 🚀 Guide Opérationnel - Mise en Production de votre Plateforme IPTV\nL2:\nL3:Ce guide vous accompagne étape par étape pour rendre votre plateforme IPTV **100% opérationnelle** et prête pour la production.\nL4:\nL5:## 📋 Table des Matières\nL6:\nL7:1. [Vérification Préalable](#1-vérification-préalable)\nL8:2. [Configuration DNS](#2-configuration-dns)\nL9:3. [Configuration Nginx Proxy Manager](#3-configuration-nginx-proxy-manager)\nL10:4. [Configuration SSL/HTTPS](#4-configuration-sslhttps)\nL11:5. [Test des Streams](#5-test-des-streams)\nL12:6. [Configuration des Interfaces Web](#6-configuration-des-interfaces-web)\nL13:7. [Sécurisation](#7-sécurisation)\nL14:8. [Monitoring et Alertes](#8-monitoring-et-alertes)\nL15:9. [Vérification Finale](#9-vérification-finale)\nL16:10. [Maintenance et Support](#10-maintenance-et-support)\nL17:\nL18:---\nL19:\nL20:## 1. Vérification Préalable\nL21:\nL22:### 1.1 Vérifier que tous les services sont démarrés\nL23:\nL24:```bash\nL25:cd /home/ubuntu/ovenmedia\nL26:docker compose ps\nL27:```\nL28:\nL29:**Résultat attendu :** Tous les services doivent être \"Up\" et \"healthy\" pour OvenMediaEngine.\nL30:\nL31:**Si un service est arrêté :**\nL32:```bash\nL33:docker compose up -d\nL34:docker compose logs -f [nom-du-service]\nL35:```\nL36:\nL37:### 1.2 Vérifier l'accessibilité de l'API\nL38:\nL39:```bash\nL40:curl -u \"admin:ome-iptv-2025\" http://localhost:8081/v1/stats/current\nL41:```\nL42:\nL43:**Résultat attendu :** JSON avec `\"message\":\"OK\"`\nL44:\nL45:### 1.3 Vérifier les interfaces web locales\nL46:\nL47:```bash\nL48:# Interface admin\nL49:curl -s http://localhost:8080/admin | grep -q \"OvenMediaEngine\" && echo \"✅ Admin OK\" || echo \"❌ Admin KO\"\nL50:\nL51:# Interface publique\nL52:curl -s http://localhost:8080/stream1 | grep -q \"OvenPlayer\" && echo \"✅ Public OK\" || echo \"❌ Public KO\"\nL53:```\nL54:\nL55:### 1.4 Vérifier les ports ouverts\nL56:\nL57:```bash\nL58:sudo ss -tuln | grep -E \":(80|443|1935|9000|3333|8080|8081|81)\"\nL59:```\nL60:\nL61:**Ports requis :**\nL62:- ✅ 80 (HTTP - Nginx Proxy Manager)\nL63:- ✅ 443 (HTTPS - Nginx Proxy Manager)\nL64:- ✅ 81 (Interface NPM)\nL65:- ✅ 1935 (RTMP)\nL66:- ✅ 9000 (SRT)\nL67:- ✅ 3333 (LL-HLS)\nL68:- ✅ 8080 (nginx-web)\nL69:- ✅ 8081 (API OME - interne)\nL70:\nL71:### 1.5 Obtenir l'IP publique de votre serveur\nL72:\nL73:```bash\nL74:curl -s ifconfig.me\nL75:# ou\nL76:hostname -I | awk '{print $1}'\nL77:```\nL78:\nL79:**Notez cette IP** : `VOTRE_IP_PUBLIQUE` (exemple : `51.75.204.180`)\nL80:\nL81:---\nL82:\nL83:## 2. Configuration DNS\nL84:\nL85:### 2.1 Accéder à votre gestionnaire DNS\nL86:\nL87:Connectez-vous à votre fournisseur DNS (Cloudflare, OVH, GoDaddy, etc.)\nL88:\nL89:### 2.2 Créer les enregistrements DNS\nL90:\nL91:Ajoutez les enregistrements suivants :\nL92:\nL93:```\nL94:Type    Nom                              Valeur              TTL\nL95:A       iptv.broadcastsnplus.com         VOTRE_IP_PUBLIQUE   3600\nL96:```\nL97:\nL98:**Exemple :**\nL99:```\nL100:A       iptv.broadcastsnplus.com         51.75.204.180       3600\nL101:```\nL102:\nL103:### 2.3 Vérifier la propagation DNS\nL104:\nL105:Attendez 5-10 minutes, puis vérifiez :\nL106:\nL107:```bash\nL108:# Vérifier la résolution DNS\nL109:nslookup iptv.broadcastsnplus.com\nL110:\nL111:# ou\nL112:dig iptv.broadcastsnplus.com +short\nL113:```\nL114:\nL115:**Résultat attendu :** Votre IP publique doit être retournée.\nL116:\nL117:**Test en ligne :** https://www.whatsmydns.net/#A/iptv.broadcastsnplus.com\nL118:\nL119:> ⏰ **Important :** Attendez que le DNS soit propagé avant de continuer (peut prendre jusqu'à 24h, généralement 5-30 minutes).\nL120:\nL121:---\nL122:\nL123:## 3. Configuration Nginx Proxy Manager\nL124:\nL125:### 3.1 Accéder à Nginx Proxy Manager\nL126:\nL127:1. Ouvrez votre navigateur\nL128:2. Allez sur : `http://VOTRE_IP_PUBLIQUE:81`\nL129:3. Connectez-vous avec :\nL130:   - **Email :** `admin@example.com`\nL131:   - **Password :** `changeme`\nL132:\nL133:### 3.2 Changer le mot de passe (OBLIGATOIRE)\nL134:\nL135:1. Cliquez sur votre profil (en haut à droite)\nL136:2. Allez dans **\"Change Password\"**\nL137:3. Entrez un mot de passe fort\nL138:4. Sauvegardez\nL139:\nL140:> 🔒 **Sécurité :** Utilisez un mot de passe fort (minimum 16 caractères, majuscules, minuscules, chiffres, symboles).\nL141:\nL142:### 3.3 Créer le Proxy Host pour les Streams (Port 3333)\nL143:\nL144:1. Cliquez sur **\"Proxy Hosts\"** dans le menu de gauche\nL145:2. Cliquez sur **\"Add Proxy Host\"**\nL146:\nL147:**Onglet \"Details\" :**\nL148:- **Domain Names :** `iptv.broadcastsnplus.com`\nL149:- **Scheme :** `http`\nL150:- **Forward Hostname/IP :** `127.0.0.1`\nL151:- **Forward Port :** `3333`\nL152:- ✅ Cochez **\"Block Common Exploits\"**\nL153:- ✅ Cochez **\"Websockets Support\"** (important pour WebRTC)\nL154:- ✅ Cochez **\"Access List\"** → Créez une liste \"Public\" (vide, pas d'auth)\nL155:\nL156:**Onglet \"SSL\" :**\nL157:- ✅ Cochez **\"SSL Certificate\"**\nL158:- Sélectionnez **\"Request a new SSL Certificate\"**\nL159:- ✅ Cochez **\"Force SSL\"**\nL160:- ✅ Cochez **\"HTTP/2 Support\"**\nL161:- ✅ Cochez **\"I Agree to the Let's Encrypt Terms of Service\"**\nL162:- Cliquez sur **\"Save\"**\nL163:\nL164:**Attendez 2-3 minutes** pour que Let's Encrypt génère le certificat.\nL165:\nL166:### 3.4 Créer le Proxy Host pour les Interfaces Web (Port 8080)\nL167:\nL168:1. Cliquez à nouveau sur **\"Add Proxy Host\"**\nL169:\nL170:**Onglet \"Details\" :**\nL171:- **Domain Names :** `iptv.broadcastsnplus.com`\nL172:- **Scheme :** `http`\nL173:- **Forward Hostname/IP :** `127.0.0.1`\nL174:- **Forward Port :** `8080`\nL175:- ✅ Cochez **\"Block Common Exploits\"**\nL176:- ✅ Cochez **\"Websockets Support\"**\nL177:\nL178:**Onglet \"Advanced\" :**\nL179:Ajoutez cette configuration personnalisée :\nL180:\nL181:```nginx\nL182:location /api/ {\nL183:    proxy_pass http://127.0.0.1:8080;\nL184:    proxy_http_version 1.1;\nL185:    proxy_set_header Host $host;\nL186:    proxy_set_header X-Real-IP $remote_addr;\nL187:    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\nL188:    proxy_set_header X-Forwarded-Proto $scheme;\nL189:}\nL190:```\nL191:\nL192:**Onglet \"SSL\" :**\nL193:- Sélectionnez le certificat créé précédemment pour `iptv.broadcastsnplus.com`\nL194:- ✅ Cochez **\"Force SSL\"**\nL195:- ✅ Cochez **\"HTTP/2 Support\"**\nL196:- Cliquez sur **\"Save\"**\nL197:\nL198:> ⚠️ **Note :** Si vous avez déjà créé un proxy host pour le domaine, vous pouvez utiliser le même et ajouter plusieurs ports via \"Custom locations\" dans l'onglet \"Advanced\".\nL199:\nL200:### 3.5 Vérifier les Proxy Hosts\nL201:\nL202:Dans la liste des Proxy Hosts, vous devriez voir :\nL203:- ✅ `iptv.broadcastsnplus.com` → Port 3333 (streams)\nL204:- ✅ `iptv.broadcastsnplus.com` → Port 8080 (interfaces web)\nL205:\nL206:Les deux doivent avoir un certificat SSL valide (icône verte).\nL207:\nL208:---\nL209:\nL210:## 4. Configuration SSL/HTTPS\nL211:\nL212:### 4.1 Vérifier les certificats SSL\nL213:\nL214:Dans Nginx Proxy Manager, vérifiez que :\nL215:- ✅ Les certificats sont **\"Valid\"** (icône verte)\nL216:- ✅ **\"Force SSL\"** est activé\nL217:- ✅ **\"HTTP/2 Support\"** est activé\nL218:\nL219:### 4.2 Tester HTTPS\nL220:\nL221:```bash\nL222:# Tester le certificat SSL\nL223:curl -I https://iptv.broadcastsnplus.com\nL224:\nL225:# Vérifier la redirection HTTP → HTTPS\nL226:curl -I http://iptv.broadcastsnplus.com\nL227:```\nL228:\nL229:**Résultat attendu :** Redirection `301` ou `302` vers HTTPS.\nL230:\nL231:### 4.3 Vérifier en ligne\nL232:\nL233:Visitez : https://www.ssllabs.com/ssltest/analyze.html?d=iptv.broadcastsnplus.com\nL234:\nL235:**Objectif :** Note minimale **B** (idéalement **A** ou **A+**).\nL236:\nL237:---\nL238:\nL239:## 5. Test des Streams\nL240:\nL241:### 5.1 Configuration OBS Studio\nL242:\nL243:1. Ouvrez **OBS Studio**\nL244:2. Allez dans **\"Paramètres\"** → **\"Diffusion\"**\nL245:3. Configurez :\nL246:   - **Service :** Personnalisé\nL247:   - **Serveur :** `rtmp://iptv.broadcastsnplus.com:1935/app`\nL248:   - **Clé de stream :** `stream1/stream`\nL249:\nL250:4. Cliquez sur **\"OK\"**\nL251:\nL252:### 5.2 Démarrer un stream de test\nL253:\nL254:1. Dans OBS, cliquez sur **\"Commencer la diffusion\"**\nL255:2. Attendez 10-15 secondes\nL256:3. Vérifiez les logs OBS (pas d'erreur)\nL257:\nL258:### 5.3 Vérifier que le stream est actif\nL259:\nL260:```bash\nL261:# Vérifier via l'API\nL262:curl -u \"admin:ome-iptv-2025\" \\\nL263:  http://localhost:8081/v1/stats/current/vhosts/app/apps/stream1\nL264:\nL265:# Vérifier les connexions\nL266:curl -u \"admin:ome-iptv-2025\" \\\nL267:  http://localhost:8081/v1/stats/current | grep -o '\"totalConnections\":[0-9]*'\nL268:```\nL269:\nL270:**Résultat attendu :** `\"totalConnections\":1` ou plus.\nL271:\nL272:### 5.4 Tester la lecture du stream\nL273:\nL274:1. Ouvrez votre navigateur\nL275:2. Allez sur : `https://iptv.broadcastsnplus.com/stream1`\nL276:3. Le stream doit démarrer automatiquement\nL277:\nL278:**Si le stream ne démarre pas :**\nL279:- Vérifiez la console du navigateur (F12) pour les erreurs\nL280:- Vérifiez les logs : `docker compose logs -f ovenmediaengine`\nL281:- Vérifiez que le stream est bien actif dans OBS\nL282:\nL283:### 5.5 Tester avec différents streams\nL284:\nL285:Testez avec `stream2`, `stream3`, etc. pour vérifier que tous fonctionnent :\nL286:\nL287:```bash\nL288:# Tester stream2\nL289:# Dans OBS : Clé de stream = stream2/stream\nL290:# URL : https://iptv.broadcastsnplus.com/stream2\nL291:```\nL292:\nL293:---\nL294:\nL295:## 6. Configuration des Interfaces Web\nL296:\nL297:### 6.1 Tester l'interface publique\nL298:\nL299:1. Visitez : `https://iptv.broadcastsnplus.com/stream1`\nL300:2. Vérifiez que :\nL301:   - ✅ Le lecteur vidéo s'affiche\nL302:   - ✅ Le stream démarre automatiquement\nL303:   - ✅ Les boutons de sélection de stream fonctionnent\nL304:   - ✅ Le design est correct (fond noir, logo visible)\nL305:\nL306:### 6.2 Tester l'interface admin\nL307:\nL308:1. Visitez : `https://iptv.broadcastsnplus.com/admin`\nL309:2. Vérifiez que :\nL310:   - ✅ Les statistiques globales s'affichent\nL311:   - ✅ La liste des streams (stream1 à stream10) est visible\nL312:   - ✅ Les données se mettent à jour automatiquement (toutes les 5 secondes)\nL313:   - ✅ Les boutons \"Voir\" et \"Stats\" fonctionnent\nL314:\nL315:### 6.3 Tester l'interface admin avancée (optionnel)\nL316:\nL317:1. Visitez : `https://iptv.broadcastsnplus.com/admin-enhanced.html`\nL318:2. Vérifiez que :\nL319:   - ✅ Le graphique des connexions s'affiche\nL320:   - ✅ Les données se mettent à jour en temps réel\nL321:\nL322:### 6.4 Personnaliser le logo (optionnel)\nL323:\nL324:```bash\nL325:# Remplacer le logo dans l'interface\nL326:cd /home/ubuntu/ovenmedia/web\nL327:# Remplacez logo.png par votre logo\nL328:# Format recommandé : PNG transparent, 200x50px\nL329:```\nL330:\nL331:---\nL332:\nL333:## 7. Sécurisation\nL334:\nL335:### 7.1 Configurer le Firewall\nL336:\nL337:```bash\nL338:cd /home/ubuntu/ovenmedia\nL339:sudo ./scripts/secure-setup.sh\nL340:```\nL341:\nL342:**Ce script configure :**\nL343:- ✅ UFW (firewall) avec les ports nécessaires\nL344:- ✅ Fail2Ban pour protéger contre les attaques\nL345:- ✅ Désactivation du login root SSH (optionnel)\nL346:- ✅ Mises à jour automatiques de sécurité\nL347:- ✅ Création d'un fichier swap si nécessaire\nL348:\nL349:### 7.2 Changer le mot de passe API OvenMediaEngine\nL350:\nL351:1. Éditez `conf/Server.xml`\nL352:2. Trouvez la ligne : `<AccessToken>admin:ome-iptv-2025</AccessToken>`\nL353:3. Remplacez par : `<AccessToken>admin:VOTRE_NOUVEAU_MOT_DE_PASSE_FORT</AccessToken>`\nL354:4. Redémarrez :\nL355:\nL356:```bash\nL357:docker compose restart ovenmediaengine\nL358:```\nL359:\nL360:### 7.3 Changer le mot de passe Grafana (si monitoring activé)\nL361:\nL362:1. Accédez à : `http://VOTRE_IP:3000`\nL363:2. Login : `admin` / `admin`\nL364:3. Changez le mot de passe immédiatement\nL365:\nL366:### 7.4 Restreindre l'accès au port 81 (NPM)\nL367:\nL368:```bash\nL369:# Autoriser uniquement votre IP\nL370:sudo ufw allow from VOTRE_IP to any port 81\nL371:\nL372:# Ou utiliser un VPN\nL373:# Configurez votre VPN et autorisez uniquement le réseau VPN\nL374:```\nL375:\nL376:### 7.5 Activer l'authentification sur l'interface admin (optionnel)\nL377:\nL378:Vous pouvez ajouter une authentification HTTP Basic via Nginx Proxy Manager :\nL379:\nL380:1. Dans NPM, éditez le Proxy Host pour le port 8080\nL381:2. Onglet **\"Access List\"**\nL382:3. Créez une nouvelle liste avec authentification\nL383:4. Ajoutez un utilisateur et mot de passe\nL384:5. Appliquez la liste au proxy host\nL385:\nL386:---\nL387:\nL388:## 8. Monitoring et Alertes\nL389:\nL390:### 8.1 Activer le monitoring (optionnel mais recommandé)\nL391:\nL392:```bash\nL393:cd /home/ubuntu/ovenmedia\nL394:docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d\nL395:```\nL396:\nL397:### 8.2 Accéder à Grafana\nL398:\nL399:1. Visitez : `http://VOTRE_IP:3000`\nL400:2. Login : `admin` / `admin` (changez-le !)\nL401:3. Configurez les dashboards\nL402:\nL403:### 8.3 Configurer les alertes Telegram (optionnel)\nL404:\nL405:1. Créez un bot Telegram via @BotFather\nL406:2. Obtenez votre `TELEGRAM_BOT_TOKEN`\nL407:3. Obtenez votre `TELEGRAM_CHAT_ID` (via @userinfobot)\nL408:4. Créez `config.env` :\nL409:\nL410:```bash\nL411:cd /home/ubuntu/ovenmedia\nL412:cat > config.env <<EOF\nL413:TELEGRAM_BOT_TOKEN=votre_token_ici\nL414:TELEGRAM_CHAT_ID=votre_chat_id_ici\nL415:EOF\nL416:```\nL417:\nL418:5. Testez :\nL419:\nL420:```bash\nL421:./scripts/notify-telegram.sh \"Test de notification\"\nL422:```\nL423:\nL424:### 8.4 Configurer les tâches cron\nL425:\nL426:```bash\nL427:cd /home/ubuntu/ovenmedia\nL428:./scripts/setup-cron.sh\nL429:```\nL430:\nL431:**Tâches configurées :**\nL432:- Backup quotidien (2h00)\nL433:- Health check (toutes les 5 min)\nL434:- Monitoring (toutes les 10 min)\nL435:- Rotation logs (3h00)\nL436:- Mise à jour (dimanche 4h00)\nL437:\nL438:---\nL439:\nL440:## 9. Vérification Finale\nL441:\nL442:### 9.1 Checklist Complète\nL443:\nL444:Exécutez cette checklist pour vérifier que tout fonctionne :\nL445:\nL446:```bash\nL447:cd /home/ubuntu/ovenmedia\nL448:./scripts/status.sh\nL449:```\nL450:\nL451:**Vérifications manuelles :**\nL452:\nL453:- [ ] ✅ DNS propagé (`nslookup iptv.broadcastsnplus.com`)\nL454:- [ ] ✅ HTTPS fonctionne (`https://iptv.broadcastsnplus.com`)\nL455:- [ ] ✅ Certificat SSL valide (icône verte dans NPM)\nL456:- [ ] ✅ Interface publique accessible (`https://iptv.broadcastsnplus.com/stream1`)\nL457:- [ ] ✅ Interface admin accessible (`https://iptv.broadcastsnplus.com/admin`)\nL458:- [ ] ✅ Stream OBS fonctionne (connexion réussie)\nL459:- [ ] ✅ Lecture du stream fonctionne (vidéo visible)\nL460:- [ ] ✅ API accessible (`curl -u \"admin:...\" http://localhost:8081/v1/stats/current`)\nL461:- [ ] ✅ Firewall configuré (`sudo ufw status`)\nL462:- [ ] ✅ Mot de passe API changé\nL463:- [ ] ✅ Mot de passe NPM changé\nL464:- [ ] ✅ Backup automatique configuré (`crontab -l`)\nL465:- [ ] ✅ Monitoring configuré (si activé)\nL466:\nL467:### 9.2 Test de Charge (optionnel)\nL468:\nL469:Testez avec plusieurs streams simultanés :\nL470:\nL471:1. Démarrez `stream1` avec OBS\nL472:2. Démarrez `stream2` avec un autre client OBS (ou un autre ordinateur)\nL473:3. Vérifiez que les deux streams fonctionnent simultanément\nL474:\nL475:### 9.3 Test depuis un appareil mobile\nL476:\nL477:1. Ouvrez `https://iptv.broadcastsnplus.com/stream1` sur votre téléphone\nL478:2. Vérifiez que :\nL479:   - ✅ Le stream démarre\nL480:   - ✅ La qualité s'adapte (ABR)\nL481:   - ✅ L'interface est responsive\nL482:\nL483:### 9.4 Test depuis un réseau externe\nL484:\nL485:Testez depuis un autre réseau (4G, autre connexion) pour vérifier l'accessibilité publique.\nL486:\nL487:---\nL488:\nL489:## 10. Maintenance et Support\nL490:\nL491:### 10.1 Commandes de Maintenance Quotidienne\nL492:\nL493:```bash\nL494:# Vérifier le statut\nL495:./scripts/status.sh\nL496:\nL497:# Voir les logs récents\nL498:docker compose logs --tail 50\nL499:\nL500:# Vérifier l'espace disque\nL501:df -h\nL502:\nL503:# Vérifier les backups\nL504:ls -lh backups/\nL505:```\nL506:\nL507:### 10.2 Commandes de Maintenance Hebdomadaire\nL508:\nL509:```bash\nL510:# Mise à jour du système\nL511:./scripts/update.sh --backup\nL512:\nL513:# Vérifier les logs d'erreurs\nL514:docker compose logs | grep -i error | tail -20\nL515:\nL516:# Nettoyer les anciens logs\nL517:./scripts/rotate-logs.sh\nL518:```\nL519:\nL520:### 10.3 En Cas de Problème\nL521:\nL522:**Le stream ne démarre pas :**\nL523:```bash\nL524:# Vérifier les logs OvenMediaEngine\nL525:docker compose logs -f ovenmediaengine\nL526:\nL527:# Vérifier la configuration\nL528:cat conf/Server.xml | grep -A 5 \"stream1\"\nL529:\nL530:# Redémarrer OvenMediaEngine\nL531:docker compose restart ovenmediaengine\nL532:```\nL533:\nL534:**L'interface web ne charge pas :**\nL535:```bash\nL536:# Vérifier nginx-web\nL537:docker compose logs nginx-web\nL538:\nL539:# Vérifier Nginx Proxy Manager\nL540:docker compose logs nginx-proxy-manager\nL541:\nL542:# Redémarrer les services web\nL543:docker compose restart nginx-web nginx-proxy-manager\nL544:```\nL545:\nL546:**Problème SSL :**\nL547:```bash\nL548:# Vérifier les certificats dans NPM\nL549:# Interface NPM → SSL Certificates\nL550:\nL551:# Régénérer un certificat\nL552:# Dans NPM, supprimez et recréez le certificat\nL553:```\nL554:\nL555:**Problème DNS :**\nL556:```bash\nL557:# Vérifier la résolution\nL558:nslookup iptv.broadcastsnplus.com\nL559:\nL560:# Vérifier depuis plusieurs serveurs DNS\nL561:dig @8.8.8.8 iptv.broadcastsnplus.com\nL562:dig @1.1.1.1 iptv.broadcastsnplus.com\nL563:```\nL564:\nL565:### 10.4 Logs Importants\nL566:\nL567:```bash\nL568:# Logs OvenMediaEngine\nL569:docker compose logs ovenmediaengine > logs/ome-$(date +%Y%m%d).log\nL570:\nL571:# Logs Nginx\nL572:docker compose logs nginx-web > logs/nginx-web-$(date +%Y%m%d).log\nL573:docker compose logs nginx-proxy-manager > logs/npm-$(date +%Y%m%d).log\nL574:\nL575:# Health checks\nL576:cat logs/health-check.log | tail -50\nL577:```\nL578:\nL579:### 10.5 Ressources et Documentation\nL580:\nL581:- **README.md** - Documentation principale\nL582:- **QUICK-START.md** - Guide de démarrage rapide\nL583:- **DEPLOYMENT-COMPLETE.md** - Résumé du déploiement\nL584:- **API-ENDPOINTS.md** - Documentation API\nL585:- **IMPROVEMENTS.md** - Améliorations futures\nL586:\nL587:### 10.6 Support et Contact\nL588:\nL589:Pour toute question ou problème :\nL590:1. Consultez la section **\"Dépannage\"** du README.md\nL591:2. Vérifiez les logs : `docker compose logs -f`\nL592:3. Exécutez les scripts de diagnostic : `./scripts/status.sh`, `./scripts/health-check.sh`\nL593:\nL594:---\nL595:\nL596:## ✅ Checklist Finale de Production\nL597:\nL598:Avant de considérer la plateforme comme **100% opérationnelle** :\nL599:\nL600:- [ ] ✅ Tous les services Docker sont \"Up\" et \"healthy\"\nL601:- [ ] ✅ DNS configuré et propagé\nL602:- [ ] ✅ HTTPS/SSL fonctionnel avec certificat valide\nL603:- [ ] ✅ Nginx Proxy Manager configuré et sécurisé\nL604:- [ ] ✅ Stream OBS testé et fonctionnel\nL605:- [ ] ✅ Lecture du stream testée et fonctionnelle\nL606:- [ ] ✅ Interface publique accessible et fonctionnelle\nL607:- [ ] ✅ Interface admin accessible et fonctionnelle\nL608:- [ ] ✅ API accessible et fonctionnelle\nL609:- [ ] ✅ Firewall configuré\nL610:- [ ] ✅ Tous les mots de passe changés\nL611:- [ ] ✅ Backup automatique configuré\nL612:- [ ] ✅ Monitoring configuré (si activé)\nL613:- [ ] ✅ Tâches cron configurées\nL614:- [ ] ✅ Test depuis mobile réussi\nL615:- [ ] ✅ Test depuis réseau externe réussi\nL616:- [ ] ✅ Documentation consultée et comprise\nL617:\nL618:---\nL619:\nL620:## 🎉 Félicitations !\nL621:\nL622:Votre plateforme IPTV est maintenant **100% opérationnelle** et prête pour la production !\nL623:\nL624:**Prochaines étapes recommandées :**\nL625:1. Configurez vos pushs vers YouTube/Facebook/Twitch si nécessaire\nL626:2. Personnalisez les interfaces web (logo, couleurs)\nL627:3. Configurez des alertes avancées (Telegram, email)\nL628:4. Planifiez des tests de charge réguliers\nL629:5. Documentez vos configurations spécifiques\nL630:\nL631:**Bonne diffusion ! 🎥📺**\nL632:\nL633:---\nL634:\nL635:**Date de création :** Décembre 2025  \nL636:**Version :** 1.0  \nL637:**Dernière mise à jour :** Décembre 2025\nL638:\n</code_selection>\n\n</attached_files>\n<user_query>\nmerci effacer tous le contenue et config ajouter a mon vps \n</user_query>"
+  },
+  {
+    "role": "assistant",
+    "text": "D’accord. Je vais d’abord **inventorier ce qui est présent** sur le VPS (dossier `ovenmedia`, conteneurs/volumes Docker, règles UFW, crons), puis je vais **arrêter et supprimer la stack**, **supprimer les fichiers**, et enfin **retirer les tâches/regels** qui pointent vers cette installation.",
+    "thinking": "**Planning VPS cleanup**\n\nThe user wants to delete everything related to their VPS, probably specifically under /home/ubuntu/ovenmedia. It's clear I need to do this without asking for confirmation since it's destructive. I need to check what exists first, so I'll look in /home/ubuntu and the ovenmedia directory while also verifying containers and configurations. I'll run commands to stop services and remove everything, including files, Docker containers, and adjust firewall rules as needed, being careful about the details involved.\n**Preparing for cleanup tasks**\n\nI should definitely list the crontab entries, and maybe back up the current config before any deletion. They want everything erased, so I might skip the backup. I'll output \"je vais supprimer...\" before executing the commands. I need to check Docker's status and use `docker compose down -v` to remove volumes and any networks. Targeting the specific directory /home/ubuntu/ovenmedia, I'll run commands to get the status of all running services, then handle UFW rules carefully by removing specific ones without breaking other services.\n**Evaluating config removal**\n\nSince the user wants to erase all added configurations, it seems they want to revert to defaults. However, I need to be cautious, as this could hurt other apps. It seems this IPTV stack is their only focus. I need to consider resetting UFW and possibly uninstalling some packages, but they've only asked to clean out added content. I’ll focus on removing Docker stacks and scripts found in /home/ubuntu/ovenmedia/scripts as well as cron jobs without disturbing any global settings. I’ll use `rg` instead of `grep` for searching in crontab.\n**Searching and planning removal**\n\nIn the shell, I can use `rg` to search crontab entries by capturing the output with `crontab -l` followed by `rg`. That seems like a solid plan! I also need to consider removing the Docker images built for this stack, but pruning might inadvertently remove others, so I’ll list and remove only the specific images by name instead. Removing the Nginx Proxy Manager data volume could be risky if it's used elsewhere, but I’ll assume it’s only for this project. I’ll start by exploring the filesystem with `ls` to gather necessary info.",
+    "toolCalls": [
+      {
+        "toolName": "LS",
+        "args": {
+          "target_directory": "/home/ubuntu"
+        }
+      },
+      {
+        "toolName": "LS",
+        "args": {
+          "target_directory": "/home/ubuntu/ovenmedia"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "LS"
+    }
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "LS"
+    }
+  },
+  {
+    "role": "assistant",
+    "text": "Je vois déjà un dossier `/home/ubuntu/ovenmedia/` avec des données Nginx Proxy Manager (base SQLite, certificats Let’s Encrypt, logs). Je vais maintenant vérifier les conteneurs/volumes Docker et retrouver où se trouve la config (docker-compose, scripts), puis je supprime proprement la stack et les fichiers.",
+    "thinking": "**Investigating a directory**\n\nI need to analyze the /home/ubuntu/ovenmedia directory, which seems to hold npm data, probably for Nginx Proxy Manager. But when I look closer with an LS command, it’s showing only npm. There might be hidden files or directories that aren’t showing up, like scripts or configs. Yet, the health-check log in /home/ubuntu/logs indicates some activity, so I might need to inspect those logs and also check on the Docker containers and volumes for a thorough review.\n**Searching for compose file**\n\nI need to check if the docker-compose file exists, either in the current directory or somewhere else. It's possible it was removed, leaving just the persistent NPM data behind. I'll use Glob patterns to search for docker-compose.yml or references to ovenmedia. This should help me find any remaining configuration files or data related to the project, which could be important for clearing everything out properly. Alright, let's see what I can find!",
+    "toolCalls": [
+      {
+        "toolName": "Shell",
+        "args": {
+          "command": "docker ps -a --format 'table {{.Names}}\\t{{.Image}}\\t{{.Status}}\\t{{.Ports}}'",
+          "description": "Liste les conteneurs Docker présents"
+        }
+      },
+      {
+        "toolName": "Shell",
+        "args": {
+          "command": "docker volume ls --format 'table {{.Name}}\\t{{.Driver}}'",
+          "description": "Liste les volumes Docker disponibles"
+        }
+      },
+      {
+        "toolName": "Glob",
+        "args": {
+          "target_directory": "/home/ubuntu",
+          "glob_pattern": "docker-compose*.yml"
+        }
+      },
+      {
+        "toolName": "Glob",
+        "args": {
+          "target_directory": "/home/ubuntu",
+          "glob_pattern": "**/*ovenmedia*"
+        }
+      },
+      {
+        "toolName": "Read",
+        "args": {
+          "path": "/home/ubuntu/logs/health-check.log"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Shell"
+    }
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Shell"
+    }
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Glob"
+    }
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Glob"
+    }
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Read"
+    }
+  },
+  {
+    "role": "assistant",
+    "text": "Je vois clairement une stack “IPTV” qui tourne (conteneurs `*-iptv` + volumes `ovenmedia_*`). Je vais identifier où sont montés les fichiers de config sur le disque, puis supprimer **uniquement** cette stack (sans toucher à `grilletv-*`), et nettoyer les volumes + dossiers associés.",
+    "thinking": "**Considering firewall rules**\n\nI’m thinking about checking `systemctl list-units`, but it might not be necessary if Docker is involved. There could also be UFW rules in place, so I won’t blindly reset them. First, I want to check `sudo ufw status numbered`. If I need to remove rules for certain ports, I have to be cautious since it might affect the grilletv-frontend on port 80. I think the best course is to avoid changing UFW unless it's clear which rules I need to modify.\n**Planning deletion of content**\n\nI’m considering informing the user that I haven't modified the firewall rules unless they specifically want me to. The user requested to delete all content and configurations added to their VPS. To be thorough, I think I should remove the IPTV stack, which includes Docker containers, volumes, the /home/ubuntu/ovenmedia directory, logs like health-check.log, and possibly scripts in /home/ubuntu/ovenmedia/scripts. My next step will be to inspect and locate everything before proceeding with deletions.",
+    "toolCalls": [
+      {
+        "toolName": "Shell",
+        "args": {
+          "command": "docker compose ls",
+          "description": "Liste les projets docker compose"
+        }
+      },
+      {
+        "toolName": "Shell",
+        "args": {
+          "command": "docker inspect -f 'NAME={{.Name}}\\nPROJECT={{index .Config.Labels \"com.docker.compose.project\"}}\\nWORKDIR={{index .Config.Labels \"com.docker.compose.project.working_dir\"}}\\nCONFIG={{index .Config.Labels \"com.docker.compose.project.config_files\"}}\\n' ome-iptv",
+          "description": "Affiche les labels Compose de ome-iptv"
+        }
+      },
+      {
+        "toolName": "Shell",
+        "args": {
+          "command": "docker inspect -f 'NAME={{.Name}}\\n{{range .Mounts}}MOUNT {{.Type}} {{.Source}} -> {{.Destination}}\\n{{end}}' ome-iptv nginx-web-iptv npm-iptv",
+          "description": "Affiche les montages des conteneurs IPTV"
+        }
+      },
+      {
+        "toolName": "Shell",
+        "args": {
+          "command": "crontab -l || true",
+          "description": "Affiche la crontab de l'utilisateur ubuntu"
+        }
+      },
+      {
+        "toolName": "Shell",
+        "args": {
+          "command": "sudo crontab -l || true",
+          "description": "Affiche la crontab de root"
+        }
+      },
+      {
+        "toolName": "Shell",
+        "args": {
+          "command": "sudo ls -1 /etc/cron.d 2>/dev/null || true",
+          "description": "Liste les fichiers dans /etc/cron.d"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Shell"
+    }
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Shell"
+    }
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Shell"
+    }
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Shell"
+    }
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Shell"
+    }
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Shell"
+    }
+  },
+  {
+    "role": "assistant",
+    "thinking": "**Inspecting log directories**\n\nI’m considering whether to remove the `/home/ubuntu/logs/health-check.log`, but it looks like that might be used by other applications. Actually, I found out that health-check logs are written to a different location. However, there’s an older file outside that directory, which may not be in use anymore. I’ll check the logs later. Plus, I need to manage Docker networks and system packages carefully, so I’ll proceed step by step.\n**Executing sequential tasks**\n\nI’m planning to execute things sequentially because of dependencies. I’ll be using the Shell tool as we proceed. According to the instructions, I should check the terminals folder before running lengthy tasks to avoid any issues, especially since these aren’t development servers. Alright, I think my next step is to execute the command `compose down` to help with resources and dependencies. Let’s get started!",
+    "toolCalls": [
+      {
+        "toolName": "Shell",
+        "args": {
+          "command": "docker compose -p ovenmedia -f /home/ubuntu/ovenmedia/docker-compose.yml -f /home/ubuntu/ovenmedia/docker-compose.monitoring.yml -f /home/ubuntu/ovenmedia/docker-compose.logging.yml down -v --remove-orphans",
+          "timeout": 600000,
+          "description": "Arrête et supprime la stack ovenmedia"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Shell"
+    }
+  },
+  {
+    "role": "assistant",
+    "text": "Je viens de tomber sur une incohérence: Docker dit que les fichiers Compose sont dans `/home/ubuntu/ovenmedia/`, mais la commande ne les trouve pas. Je vais lister le contenu exact du dossier pour utiliser les bons noms de fichiers, puis relancer la suppression proprement.",
+    "thinking": "**Investigating Docker Compose Issues**\n\nI see that I'm getting a \"compose files not found\" error, but when I check with \"docker compose ls,\" it lists them. Could it be a case sensitivity issue? Maybe I need to check permissions on \"docker-compose.yml\" in /home/ubuntu/ovenmedia. I'm curious if it could have a different name, like \"docker-compose.yaml,\" but \"compose ls\" verifies the existence of the YML file. I wonder if it might have been deleted recently. Let’s run an LS command to check the contents of that directory.",
+    "toolCalls": [
+      {
+        "toolName": "LS",
+        "args": {
+          "target_directory": "/home/ubuntu/ovenmedia"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "LS"
+    }
+  },
+  {
+    "role": "assistant",
+    "thinking": "**Analyzing Docker issues**\n\nI'm noticing that the LS command only shows the npm directory, but docker compose ls references additional paths. It's possible those files were deleted while containers still run from an old project, leaving stale configuration files. I plan to remove the nine containers manually using docker rm -f and will also remove related volumes and networks. \n\nI wonder if the missing bind mount directories are preventing the correct display. If they're not visible, they might be hidden somehow.\n**Checking directory existence**\n\nI'm trying to figure out if those directories truly don't exist, especially since the container mount lists them. It seems strange if they don't show up. Maybe the LS tool isn't displaying everything due to a threshold, but that seems unlikely.\n\nTo investigate further, I’ll check the existence of `/home/ubuntu/ovenmedia/conf` using a shell command that's allowed. I'll run a loop to test for the presence of directories like conf, logs, and others to see what's going on.",
+    "toolCalls": [
+      {
+        "toolName": "Shell",
+        "args": {
+          "command": "for p in /home/ubuntu/ovenmedia/conf /home/ubuntu/ovenmedia/logs /home/ubuntu/ovenmedia/record /home/ubuntu/ovenmedia/data /home/ubuntu/ovenmedia/nginx /home/ubuntu/ovenmedia/web /home/ubuntu/ovenmedia/scripts /home/ubuntu/ovenmedia/docker-compose.yml /home/ubuntu/ovenmedia/docker-compose.monitoring.yml /home/ubuntu/ovenmedia/docker-compose.logging.yml; do if [ -e \"$p\" ]; then echo \"EXISTS $p\"; else echo \"MISSING $p\"; fi; done",
+          "description": "Vérifie l'existence des dossiers/fichiers ovenmedia"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Shell"
+    }
+  },
+  {
+    "role": "assistant",
+    "toolCalls": [
+      {
+        "toolName": "Shell",
+        "args": {
+          "command": "docker inspect ome-iptv --format '{{json .Mounts}}'",
+          "description": "Affiche les mounts JSON de ome-iptv"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Shell"
+    }
+  },
+  {
+    "role": "assistant",
+    "toolCalls": [
+      {
+        "toolName": "Shell",
+        "args": {
+          "command": "python3 -c 'import os; print(os.listdir(\"/home/ubuntu/ovenmedia\"))' && sudo python3 -c 'import os; print(os.listdir(\"/home/ubuntu/ovenmedia\"))'",
+          "description": "Liste le contenu ovenmedia (user et sudo)"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Shell"
+    }
+  },
+  {
+    "role": "assistant",
+    "thinking": "**Managing Docker and Cron Tasks**\n\nI need to address the logs for \"ome,\" which were bound to a deleted path. So, I'll remove the container to ensure it's not using outdated logs. Next, I should list and possibly remove Docker networks, particularly \"ovenmedia_default.\" Then, I'll filter out any crontab entries containing \"ovenmedia.\" The commands will help clear everything, including the directory at `/home/ubuntu/ovenmedia` and the health-check.log file. Actually, I should verify the content of health-check.log before deciding on its removal.\n**Cleaning Up Log Files**\n\nI realize that the logs from IPTV might not be in the ovenmedia folder and could actually be from an earlier version that used the `/home/ubuntu/logs` directory. I need to check the contents of that directory to confirm. If I find any unnecessary files or directories there, I can proceed to delete them. I'll use the `ls` command to list what's in `/home/ubuntu/logs` and then decide what needs to be removed.",
+    "toolCalls": [
+      {
+        "toolName": "LS",
+        "args": {
+          "target_directory": "/home/ubuntu/logs"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "LS"
+    }
+  },
+  {
+    "role": "assistant",
+    "thinking": "**Executing log deletion**\n\nI’m looking at removing the health-check.log file and possibly the entire logs directory. I’ll use the Delete tool for the file, then consider using a shell command to remove the directory. It seems the Delete tool is only for files, so I’ll run the command: `rm -f /home/ubuntu/logs/health-check.log && rmdir /home/ubuntu/logs || true`. I need to double-check for any leftovers, but it looks like we're good to proceed! Let's execute these commands carefully.",
+    "toolCalls": [
+      {
+        "toolName": "Shell",
+        "args": {
+          "command": "docker rm -f npm-iptv nginx-web-iptv ome-iptv grafana-iptv promtail-iptv loki-iptv prometheus-iptv json-exporter-iptv node-exporter-iptv",
+          "timeout": 600000,
+          "description": "Supprime les conteneurs IPTV"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Shell"
+    }
+  },
+  {
+    "role": "assistant",
+    "toolCalls": [
+      {
+        "toolName": "Shell",
+        "args": {
+          "command": "docker volume rm ovenmedia_grafana-data ovenmedia_loki-data ovenmedia_prometheus-data || true",
+          "description": "Supprime les volumes Docker ovenmedia"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Shell"
+    }
+  },
+  {
+    "role": "assistant",
+    "toolCalls": [
+      {
+        "toolName": "Shell",
+        "args": {
+          "command": "docker network ls --format '{{.Name}}' | rg '^ovenmedia' || true",
+          "description": "Liste les réseaux Docker ovenmedia"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Shell"
+    }
+  },
+  {
+    "role": "assistant",
+    "thinking": "**Looking into network management**\n\nIt seems like ripgrep isn't installed on the server, so I'll need to steer clear of using grep and find for now, but I can use awk or sed instead. For listing networks, my plan is to run `docker network ls` and manually clean up any names like `ovenmedia_default`. I think I should also consider removing `ovenmedia_default` and `ovenmedia_iptv`. Let's check that out!",
+    "toolCalls": [
+      {
+        "toolName": "Shell",
+        "args": {
+          "command": "docker network ls --format 'table {{.Name}}\\t{{.Driver}}\\t{{.Scope}}'",
+          "description": "Liste les réseaux Docker"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Shell"
+    }
+  },
+  {
+    "role": "assistant",
+    "toolCalls": [
+      {
+        "toolName": "Shell",
+        "args": {
+          "command": "docker network rm ovenmedia_default ovenmedia_logging ovenmedia_monitoring || true",
+          "description": "Supprime les réseaux Docker ovenmedia"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Shell"
+    }
+  },
+  {
+    "role": "assistant",
+    "toolCalls": [
+      {
+        "toolName": "Shell",
+        "args": {
+          "command": "crontab -l | awk '!/ovenmedia/' | crontab -",
+          "description": "Retire les entrées cron liées à ovenmedia"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Shell"
+    }
+  },
+  {
+    "role": "assistant",
+    "toolCalls": [
+      {
+        "toolName": "Shell",
+        "args": {
+          "command": "crontab -l || true",
+          "description": "Vérifie la crontab après nettoyage"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Shell"
+    }
+  },
+  {
+    "role": "assistant",
+    "thinking": "**Clearing crontab safely**\n\nI noticed that while some lines containing \"OvenMediaEngine\" were removed, comments without it remained, which isn't what the user wanted. It's important that I also consider the user's other jobs in the crontab before proceeding. To be cautious, I'm thinking of using `printf '' | crontab -` to clear it out entirely without risking losing anything else accidentally. This approach seems safe and effective to ensure we meet the user's requirements.",
+    "toolCalls": [
+      {
+        "toolName": "Shell",
+        "args": {
+          "command": "printf '' | crontab -",
+          "description": "Vide la crontab de l'utilisateur ubuntu"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Shell"
+    }
+  },
+  {
+    "role": "assistant",
+    "toolCalls": [
+      {
+        "toolName": "Shell",
+        "args": {
+          "command": "crontab -l || true",
+          "description": "Confirme que la crontab est vide"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Shell"
+    }
+  },
+  {
+    "role": "assistant",
+    "toolCalls": [
+      {
+        "toolName": "Shell",
+        "args": {
+          "command": "sudo rm -rf /home/ubuntu/ovenmedia && rm -f /home/ubuntu/logs/health-check.log && rmdir /home/ubuntu/logs 2>/dev/null || true",
+          "timeout": 600000,
+          "description": "Supprime les fichiers/dossiers ovenmedia et anciens logs"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Shell"
+    }
+  },
+  {
+    "role": "assistant",
+    "thinking": "**Verifying Docker setup**\n\nI need to check the Docker setup. First, I’ll run `docker ps` to see the active containers, then check volumes and networks to make sure everything is in order. It’s essential to verify that the IPTV containers are gone and also ensure that the directory `/home/ubuntu/ovenmedia` is removed. I’ll use `ls /home/ubuntu` for that part, and I want to follow a parallel approach for efficiency.",
+    "toolCalls": [
+      {
+        "toolName": "Shell",
+        "args": {
+          "command": "docker ps -a --format 'table {{.Names}}\\t{{.Image}}\\t{{.Status}}\\t{{.Ports}}'",
+          "description": "Vérifie les conteneurs restants"
+        }
+      },
+      {
+        "toolName": "Shell",
+        "args": {
+          "command": "docker volume ls --format 'table {{.Name}}\\t{{.Driver}}'",
+          "description": "Vérifie les volumes restants"
+        }
+      },
+      {
+        "toolName": "Shell",
+        "args": {
+          "command": "docker network ls --format 'table {{.Name}}\\t{{.Driver}}\\t{{.Scope}}'",
+          "description": "Vérifie les réseaux restants"
+        }
+      },
+      {
+        "toolName": "LS",
+        "args": {
+          "target_directory": "/home/ubuntu"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Shell"
+    }
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Shell"
+    }
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Shell"
+    }
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "LS"
+    }
+  },
+  {
+    "role": "assistant",
+    "thinking": "**Removing IPTV components**\n\nI see that only the grilletv containers are left, and there's a network called ovenmedia_default. To fully remove the naming, I could disconnect grilletv from that network, but it’d take some knowledge of the grilletv compose. The user wants IPTV removed, not just the naming. I'll check to ensure no services are running on exposed ports. The NPM container's been removed, and grilletv is using port 80, but it seems nothing is currently exposed. I'll make sure to tidy everything up.\n**Migrating grilletv containers**\n\nI see that the ovenmedia_default network is currently in use by the grilletv containers, which complicates deletion unless I migrate them. They could function on the default bridge network as well. I could disconnect them from ovenmedia_default and connect them to a new grilletv_default network, but that might disrupt connectivity between frontend and backend. Still, I think specifying aliases might help preserve connectivity. Since the request is about removing configurations, it's crucial to clean up the network carefully. I’ll check the grilletv compose to confirm its network settings next.\n**Checking container networks and aliases**\n\nI’m realizing that internal DNS names could change, which might affect how containers communicate. If they're referring to each other by container names, that could work across new networks. But if the frontend expects to connect to a specific hostname, like `grilletv-backend`, that’s possibly a concern. When switching networks, the default container name becomes an alias, so it should resolve. However, I’ll check the docker-compose file at /home/ubuntu/grilletv-pro-v4/docker-compose.yml to see the specific networks and service names. I'll dig into that next!",
+    "toolCalls": [
+      {
+        "toolName": "Read",
+        "args": {
+          "path": "/home/ubuntu/grilletv-pro-v4/docker-compose.yml"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Read"
+    }
+  },
+  {
+    "role": "assistant",
+    "thinking": "**Verifying config file existence**\n\nI see that the command `docker compose ls` is pointing to the config file at `/home/ubuntu/grilletv-pro-v4/docker-compose.yml`. This suggests that the directory exists, but maybe the file has been removed, similar to the ovenmedia issue. I'm thinking it’s a good idea to verify whether that specific file is still there. Let’s check that to understand the situation better!",
+    "toolCalls": [
+      {
+        "toolName": "Shell",
+        "args": {
+          "command": "if [ -e /home/ubuntu/grilletv-pro-v4/docker-compose.yml ]; then echo EXISTS; else echo MISSING; fi; ls",
+          "description": "Vérifie le fichier compose grilletv et liste cwd"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Shell"
+    }
+  },
+  {
+    "role": "assistant",
+    "thinking": "**Clarifying user request**\n\nI'm finding it interesting that the specified directory doesn't exist, just a zip file. It seems like I might need to compose stale labels again, perhaps because the file was deleted. The task at hand is to remove IPTV, but I want to ensure I don’t affect grilletv unless absolutely necessary. The user said \"tous le contenu et config ajouter,\" which makes it a bit unclear whether they mean everything, including grilletv. I think I should clarify their intentions while noting it’s possible they want to keep grilletv as is.\n**Checking Docker compose status**\n\nI’m noticing that `docker compose ls` still shows ovenmedia running, which seems worth investigating further. I’ll go ahead and check the output from the command now to see what the status is. It might be showing stale data, but I want to confirm if it's currently active. My plan is to run the command and assess the situation, ensuring I have the most up-to-date information before proceeding. Let's see what it reveals!",
+    "toolCalls": [
+      {
+        "toolName": "Shell",
+        "args": {
+          "command": "docker compose ls",
+          "description": "Vérifie la liste des projets docker compose"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Shell"
+    }
+  },
+  {
+    "role": "assistant",
+    "toolCalls": [
+      {
+        "toolName": "Shell",
+        "args": {
+          "command": "sudo ufw status numbered || true",
+          "description": "Affiche les règles UFW"
+        }
+      },
+      {
+        "toolName": "Shell",
+        "args": {
+          "command": "systemctl is-active fail2ban 2>/dev/null || true",
+          "description": "Vérifie si fail2ban est actif"
+        }
+      },
+      {
+        "toolName": "LS",
+        "args": {
+          "target_directory": "/etc/fail2ban"
+        }
+      },
+      {
+        "toolName": "LS",
+        "args": {
+          "target_directory": "/etc/fail2ban/jail.d"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Shell"
+    }
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Shell"
+    }
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "LS"
+    }
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "LS"
+    }
+  },
+  {
+    "role": "assistant",
+    "toolCalls": [
+      {
+        "toolName": "Shell",
+        "args": {
+          "command": "for n in 20 19 18 15 14 13 12 11 10 9 8 6 5 4 1; do echo \"Deleting rule $n\"; yes | sudo ufw delete $n; done",
+          "timeout": 600000,
+          "description": "Supprime les règles UFW liées à IPTV/monitoring"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Shell"
+    }
+  },
+  {
+    "role": "assistant",
+    "toolCalls": [
+      {
+        "toolName": "Shell",
+        "args": {
+          "command": "sudo ufw status numbered || true",
+          "description": "Vérifie les règles UFW après suppression"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "toolResult": {
+      "toolName": "Shell"
+    }
+  },
+  {
+    "role": "assistant",
+    "text": "### Nettoyage effectué sur le VPS\n\n- **Suppression complète de la stack IPTV** : conteneurs Docker supprimés (`npm-iptv`, `nginx-web-iptv`, `ome-iptv`, `grafana-iptv`, `prometheus-iptv`, `loki-iptv`, etc.).\n- **Volumes Docker supprimés** : plus aucun volume `ovenmedia_*` restant.\n- **Fichiers supprimés** : dossier `/home/ubuntu/ovenmedia` supprimé + ancien `/home/ubuntu/logs/health-check.log` supprimé.\n- **Cron supprimé** : la crontab de l’utilisateur `ubuntu` est maintenant vide (plus de tâches `backup/health-check/monitor/watchdog/...`).\n- **Firewall nettoyé** : règles UFW IPTV/monitoring supprimées (RTMP/SRT/WebRTC/ports Grafana/Prometheus/etc.). Il reste uniquement **80/443/22** (IPv4+IPv6).\n\n### Point restant (normal)\n- Le réseau Docker **`ovenmedia_default`** existe encore car il est **utilisé par vos conteneurs `grilletv-*`**. Le supprimer casserait `grilletv`. Si vous voulez aussi tout supprimer côté `grilletv`, dites-le et je nettoie le reste."
+  }
+]

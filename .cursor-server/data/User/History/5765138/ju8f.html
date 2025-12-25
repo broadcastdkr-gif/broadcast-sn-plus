@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IPTV BroadcastSN+ - Streaming Live</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ovenplayer/dist/ovenplayer.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #000;
+            color: #fff;
+            overflow-x: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%);
+            padding: 20px 40px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.5);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+        
+        .logo-container {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .logo {
+            width: 50px;
+            height: 50px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            font-weight: bold;
+            color: #fff;
+            /* Remplacez ceci par votre logo : background-image: url('votre-logo.png'); */
+        }
+        
+        .logo-text {
+            font-size: 24px;
+            font-weight: bold;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .stream-info {
+            text-align: right;
+        }
+        
+        .stream-name {
+            font-size: 18px;
+            font-weight: 600;
+            color: #667eea;
+            text-transform: uppercase;
+        }
+        
+        .stream-status {
+            font-size: 12px;
+            color: #888;
+            margin-top: 5px;
+        }
+        
+        .stream-status.live {
+            color: #4ade80;
+        }
+        
+        .player-container {
+            max-width: 1920px;
+            margin: 0 auto;
+            padding: 40px;
+            background: #0a0a0a;
+        }
+        
+        .player-wrapper {
+            position: relative;
+            width: 100%;
+            padding-bottom: 56.25%; /* 16:9 Aspect Ratio */
+            background: #000;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+        }
+        
+        #player {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+        
+        .controls {
+            margin-top: 30px;
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        
+        .stream-selector {
+            background: #1a1a1a;
+            border: 2px solid #333;
+            border-radius: 8px;
+            padding: 15px 25px;
+            color: #fff;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .stream-selector:hover {
+            border-color: #667eea;
+            background: #2a2a2a;
+        }
+        
+        .stream-selector.active {
+            border-color: #667eea;
+            background: #667eea;
+        }
+        
+        .error-message {
+            background: #ff4444;
+            color: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+            text-align: center;
+            display: none;
+        }
+        
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #888;
+            font-size: 18px;
+            z-index: 10;
+        }
+        
+        .footer {
+            text-align: center;
+            padding: 30px;
+            color: #666;
+            font-size: 14px;
+        }
+        
+        @media (max-width: 768px) {
+            .header {
+                padding: 15px 20px;
+                flex-direction: column;
+                gap: 15px;
+            }
+            
+            .player-container {
+                padding: 20px;
+            }
+            
+            .controls {
+                flex-direction: column;
+            }
+            
+            .stream-selector {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="logo-container">
+            <div class="logo">IPTV</div>
+            <div class="logo-text">BroadcastSN+</div>
+        </div>
+        <div class="stream-info">
+            <div class="stream-name" id="currentStream">Stream</div>
+            <div class="stream-status" id="streamStatus">Chargement...</div>
+        </div>
+    </div>
+    
+    <div class="player-container">
+        <div class="player-wrapper">
+            <div class="loading" id="loading">Chargement du stream...</div>
+            <div id="player"></div>
+        </div>
+        
+        <div class="error-message" id="errorMessage">
+            Erreur : Impossible de charger le stream. Vérifiez que le stream est actif.
+        </div>
+        
+        <div class="controls">
+            <button class="stream-selector" data-stream="stream1">Stream 1</button>
+            <button class="stream-selector" data-stream="stream2">Stream 2</button>
+            <button class="stream-selector" data-stream="stream3">Stream 3</button>
+            <button class="stream-selector" data-stream="stream4">Stream 4</button>
+            <button class="stream-selector" data-stream="stream5">Stream 5</button>
+            <button class="stream-selector" data-stream="stream6">Stream 6</button>
+            <button class="stream-selector" data-stream="stream7">Stream 7</button>
+            <button class="stream-selector" data-stream="stream8">Stream 8</button>
+            <button class="stream-selector" data-stream="stream9">Stream 9</button>
+            <button class="stream-selector" data-stream="stream10">Stream 10</button>
+        </div>
+    </div>
+    
+    <div class="footer">
+        <p>IPTV BroadcastSN+ - Streaming Professionnel</p>
+        <p>Powered by OvenMediaEngine</p>
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/ovenplayer/dist/ovenplayer.js"></script>
+    <script>
+        let player = null;
+        let currentStream = null;
+        
+        // Détecter le stream depuis l'URL
+        function getStreamFromURL() {
+            const path = window.location.pathname;
+            const match = path.match(/\/(stream\d+)/);
+            if (match) {
+                return match[1];
+            }
+            return 'stream1'; // Par défaut
+        }
+        
+        // Obtenir l'URL du stream
+        function getStreamURL(streamName) {
+            const protocol = window.location.protocol === 'https:' ? 'https' : 'http';
+            const host = window.location.hostname;
+            const port = window.location.port ? `:${window.location.port}` : '';
+            const baseURL = `${protocol}://${host}${port}`;
+            
+            // Essayer LL-HLS en premier (meilleure latence)
+            // OME sélectionne le VirtualHost via le Host header (domaine),
+            // donc le chemin commence directement par l'application (stream1..stream10)
+            return `${baseURL}/${streamName}/stream/llhls.m3u8`;
+        }
+        
+        // Initialiser le lecteur
+        function initPlayer(streamName) {
+            const streamURL = getStreamURL(streamName);
+            
+            // Masquer l'erreur
+            document.getElementById('errorMessage').style.display = 'none';
+            document.getElementById('loading').style.display = 'block';
+            
+            // Mettre à jour l'interface
+            document.getElementById('currentStream').textContent = streamName.toUpperCase();
+            document.getElementById('streamStatus').textContent = 'Connexion...';
+            document.getElementById('streamStatus').className = 'stream-status';
+            
+            // Mettre à jour les boutons
+            document.querySelectorAll('.stream-selector').forEach(btn => {
+                btn.classList.remove('active');
+                if (btn.dataset.stream === streamName) {
+                    btn.classList.add('active');
+                }
+            });
+            
+            // Détruire le lecteur existant
+            if (player) {
+                try {
+                    player.remove();
+                } catch (e) {
+                    console.error('Erreur lors de la suppression du lecteur:', e);
+                }
+            }
+            
+            // Créer le nouveau lecteur
+            try {
+                player = OvenPlayer.create('player', {
+                    sources: [{
+                        type: 'llhls',
+                        file: streamURL,
+                        label: 'Auto'
+                    }],
+                    autoStart: true,
+                    mute: false,
+                    volume: 100,
+                    controls: true,
+                    timecode: true,
+                    playbackRates: [0.5, 0.75, 1, 1.25, 1.5, 2],
+                    logo: {
+                        imageUrl: '', // Ajoutez votre logo ici
+                        position: 'top-right',
+                        clickUrl: '',
+                        opacity: 0.8
+                    },
+                    webrtcConfig: {
+                        timeoutMaxRetry: 4,
+                        connectionTimeout: 5000
+                    }
+                });
+                
+                // Événements du lecteur
+                player.on('stateChanged', function(data) {
+                    const statusEl = document.getElementById('streamStatus');
+                    if (data.state === 'playing') {
+                        statusEl.textContent = '● EN DIRECT';
+                        statusEl.classList.add('live');
+                        document.getElementById('loading').style.display = 'none';
+                    } else if (data.state === 'loading') {
+                        statusEl.textContent = 'Chargement...';
+                        statusEl.classList.remove('live');
+                    } else if (data.state === 'paused') {
+                        statusEl.textContent = 'En pause';
+                        statusEl.classList.remove('live');
+                    }
+                });
+                
+                player.on('error', function(error) {
+                    console.error('Erreur du lecteur:', error);
+                    document.getElementById('errorMessage').style.display = 'block';
+                    document.getElementById('loading').style.display = 'none';
+                    document.getElementById('streamStatus').textContent = 'Erreur de connexion';
+                    document.getElementById('streamStatus').classList.remove('live');
+                });
+                
+                player.on('ready', function() {
+                    console.log('Lecteur prêt');
+                });
+                
+            } catch (error) {
+                console.error('Erreur lors de la création du lecteur:', error);
+                document.getElementById('errorMessage').style.display = 'block';
+                document.getElementById('loading').style.display = 'none';
+            }
+        }
+        
+        // Gérer les clics sur les boutons de stream
+        document.querySelectorAll('.stream-selector').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const streamName = this.dataset.stream;
+                currentStream = streamName;
+                
+                // Mettre à jour l'URL sans recharger la page
+                const newURL = `/${streamName}`;
+                window.history.pushState({ stream: streamName }, '', newURL);
+                
+                // Charger le nouveau stream
+                initPlayer(streamName);
+            });
+        });
+        
+        // Gérer le bouton retour du navigateur
+        window.addEventListener('popstate', function(event) {
+            const streamName = event.state ? event.state.stream : getStreamFromURL();
+            currentStream = streamName;
+            initPlayer(streamName);
+        });
+        
+        // Initialiser avec le stream depuis l'URL
+        currentStream = getStreamFromURL();
+        initPlayer(currentStream);
+        
+        // Mettre à jour l'URL initiale
+        window.history.replaceState({ stream: currentStream }, '', `/${currentStream}`);
+    </script>
+</body>
+</html>

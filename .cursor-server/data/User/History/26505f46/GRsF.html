@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IPTV BroadcastSN+ — Panneau de Contrôle</title>
+  <style>
+    :root{
+      --bg:#0b0f14;
+      --card:#121923;
+      --card2:#0f1620;
+      --text:#e7eef8;
+      --muted:#9fb0c7;
+      --accent:#3aa0ff;
+      --ok:#22c55e;
+      --warn:#f59e0b;
+      --bad:#ef4444;
+      --border:rgba(255,255,255,0.08);
+      --shadow: 0 10px 30px rgba(0,0,0,0.35);
+      --radius: 14px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+    }
+    *{ box-sizing:border-box; }
+    body{
+      margin:0;
+      font-family: var(--sans);
+      background: radial-gradient(1200px 800px at 20% 0%, rgba(58,160,255,0.18), transparent 60%),
+                  radial-gradient(900px 700px at 80% 10%, rgba(34,197,94,0.12), transparent 60%),
+                  var(--bg);
+      color:var(--text);
+    }
+    a{ color: var(--accent); text-decoration:none; }
+    a:hover{ text-decoration:underline; }
+    .wrap{ max-width:1200px; margin:0 auto; padding:24px; }
+    .topbar{
+      display:flex; gap:16px; align-items:flex-start; justify-content:space-between;
+      padding:18px 18px; border:1px solid var(--border); border-radius:var(--radius);
+      background: rgba(18,25,35,0.65); backdrop-filter: blur(10px);
+      box-shadow: var(--shadow);
+    }
+    .brand h1{ margin:0; font-size:18px; letter-spacing:0.3px; }
+    .brand p{ margin:6px 0 0; color:var(--muted); font-size:13px; }
+    .pill{
+      display:inline-flex; align-items:center; gap:8px;
+      border:1px solid var(--border);
+      border-radius:999px;
+      padding:8px 12px;
+      background: rgba(15,22,32,0.6);
+      font-size:12px;
+      color:var(--muted);
+      user-select:none;
+    }
+    .dot{ width:9px; height:9px; border-radius:50%; background:var(--warn); }
+    .dot.ok{ background:var(--ok); }
+    .dot.bad{ background:var(--bad); }
+    .grid{
+      display:grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap:14px;
+      margin-top:14px;
+    }
+    .card{
+      grid-column: span 12;
+      border:1px solid var(--border);
+      border-radius:var(--radius);
+      background: rgba(18,25,35,0.65);
+      backdrop-filter: blur(10px);
+      box-shadow: var(--shadow);
+      padding:16px;
+    }
+    .card h2{ margin:0 0 10px; font-size:14px; letter-spacing:0.2px; }
+    .muted{ color:var(--muted); }
+    .row{ display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+    .row > *{ flex: 0 0 auto; }
+    .btn{
+      border:1px solid var(--border);
+      background: rgba(15,22,32,0.8);
+      color:var(--text);
+      padding:10px 12px;
+      border-radius:12px;
+      cursor:pointer;
+      font-size:13px;
+    }
+    .btn:hover{ border-color: rgba(58,160,255,0.6); }
+    .btn.primary{ background: rgba(58,160,255,0.18); border-color: rgba(58,160,255,0.35); }
+    .btn.danger{ background: rgba(239,68,68,0.18); border-color: rgba(239,68,68,0.35); }
+    .btn.small{ padding:6px 10px; font-size:12px; border-radius:10px; }
+    input, select, textarea{
+      width:100%;
+      border:1px solid var(--border);
+      background: rgba(15,22,32,0.85);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 13px;
+      outline: none;
+    }
+    textarea{ min-height: 90px; font-family: var(--mono); }
+    label{ font-size:12px; color:var(--muted); display:block; margin-bottom:6px; }
+    .form{
+      display:grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap:12px;
+    }
+    .col-4{ grid-column: span 4; }
+    .col-6{ grid-column: span 6; }
+    .col-8{ grid-column: span 8; }
+    .col-12{ grid-column: span 12; }
+    .kpi{
+      display:flex; gap:12px; flex-wrap:wrap;
+    }
+    .kpi .box{
+      flex: 1 1 180px;
+      border:1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      background: rgba(15,22,32,0.55);
+    }
+    .kpi .box .v{ font-family: var(--mono); font-size: 16px; margin-top:6px; }
+    table{
+      width:100%;
+      border-collapse: collapse;
+      overflow:hidden;
+      border-radius: 12px;
+      border:1px solid var(--border);
+      background: rgba(15,22,32,0.55);
+    }
+    th, td{
+      padding:10px 10px;
+      border-bottom:1px solid rgba(255,255,255,0.06);
+      font-size: 13px;
+    }
+    th{ text-align:left; color:var(--muted); font-weight:600; font-size:12px; }
+    tr:last-child td{ border-bottom:none; }
+    code{ font-family: var(--mono); font-size: 12px; }
+    .status{
+      display:inline-flex; align-items:center; gap:8px;
+      font-size:12px;
+      padding:6px 10px;
+      border-radius:999px;
+      border:1px solid var(--border);
+      background: rgba(15,22,32,0.6);
+    }
+    .status.ok{ border-color: rgba(34,197,94,0.35); }
+    .status.bad{ border-color: rgba(239,68,68,0.35); }
+    .status .dot{ width:8px; height:8px; }
+    .mono{ font-family: var(--mono); }
+    .hint{ font-size:12px; color:var(--muted); margin-top:6px; }
+    .out{
+      white-space: pre-wrap;
+      font-family: var(--mono);
+      font-size: 12px;
+      border:1px solid var(--border);
+      background: rgba(15,22,32,0.6);
+      border-radius: 12px;
+      padding: 10px;
+      min-height: 70px;
+    }
+    @media (max-width: 900px){
+      .col-4,.col-6,.col-8{ grid-column: span 12; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand">
+        <h1>Panneau de contrôle — IPTV BroadcastSN+</h1>
+        <p class="muted">Streaming (OME) · Player · SRT→SRT · Monitoring (Prometheus/Grafana) · Logs (Loki)</p>
+      </div>
+      <div class="pill" id="healthPill">
+        <span class="dot" id="healthDot"></span>
+        <span id="healthText">Vérification…</span>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card" style="grid-column: span 12;">
+        <h2>Accès rapides</h2>
+        <div class="row">
+          <a class="btn primary" href="/stream1" target="_blank" rel="noopener">Player public (/stream1)</a>
+          <a class="btn" href="/admin" target="_blank" rel="noopener">Admin OME (web)</a>
+          <a class="btn" href="http://iptv.broadcastsnplus.com:81" target="_blank" rel="noopener">Nginx Proxy Manager (:81)</a>
+          <a class="btn" href="http://51.75.204.180:3000" target="_blank" rel="noopener">Grafana (:3000)</a>
+          <a class="btn" href="http://51.75.204.180:9090/targets" target="_blank" rel="noopener">Prometheus Targets (:9090)</a>
+          <a class="btn" href="http://51.75.204.180:3000/d/logs-ome" target="_blank" rel="noopener">Dashboard Logs (Grafana)</a>
+        </div>
+        <div class="hint">Astuce : le player ne joue que si un stream est en direct (OBS ON).</div>
+      </div>
+
+      <div class="card" style="grid-column: span 12;">
+        <h2>Identifiants API OME (pour actions Push / statut)</h2>
+        <div class="form">
+          <div class="col-4">
+            <label>Utilisateur</label>
+            <input id="apiUser" placeholder="admin" />
+          </div>
+          <div class="col-4">
+            <label>Mot de passe</label>
+            <input id="apiPass" placeholder="mot de passe OME API" type="password" />
+          </div>
+          <div class="col-4" style="display:flex; align-items:end; gap:10px;">
+            <button class="btn primary" id="saveCreds">Enregistrer</button>
+            <button class="btn" id="clearCreds">Effacer</button>
+          </div>
+        </div>
+        <div class="hint">Les identifiants sont stockés en local dans ton navigateur (localStorage).</div>
+      </div>
+
+      <div class="card" style="grid-column: span 12;">
+        <h2>Statut OME (global)</h2>
+        <div class="kpi">
+          <div class="box">
+            <div class="muted">Connexions totales</div>
+            <div class="v" id="kpiConnections">—</div>
+          </div>
+          <div class="box">
+            <div class="muted">Débit entrant (last)</div>
+            <div class="v" id="kpiIn">—</div>
+          </div>
+          <div class="box">
+            <div class="muted">Débit sortant (last)</div>
+            <div class="v" id="kpiOut">—</div>
+          </div>
+          <div class="box">
+            <div class="muted">MAJ</div>
+            <div class="v" id="kpiUpdated">—</div>
+          </div>
+        </div>
+        <div style="margin-top:12px" class="row">
+          <button class="btn" id="refreshAll">Rafraîchir</button>
+          <span class="muted" id="lastError"></span>
+        </div>
+      </div>
+
+      <div class="card" style="grid-column: span 12;">
+        <h2>Streams (stream1 → stream10)</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Stream</th>
+              <th>État</th>
+              <th>Player</th>
+              <th>LL‑HLS</th>
+              <th>SRT sortie (9998)</th>
+            </tr>
+          </thead>
+          <tbody id="streamsTbody"></tbody>
+        </table>
+      </div>
+
+      <div class="card" style="grid-column: span 12;">
+        <h2>Relais SRT → SRT (Push) — start/stop</h2>
+        <div class="form">
+          <div class="col-4">
+            <label>Stream</label>
+            <select id="pushStream"></select>
+          </div>
+          <div class="col-8">
+            <label>URL SRT destination (caller)</label>
+            <input id="pushUrl" class="mono" placeholder="srt://DEST:9000?mode=caller&latency=120000&streamid=app/stream1/stream" />
+          </div>
+          <div class="col-4">
+            <label>Push ID (optionnel)</label>
+            <input id="pushId" class="mono" placeholder="push-stream1-srt" />
+          </div>
+          <div class="col-8" style="display:flex; gap:10px; align-items:end;">
+            <button class="btn primary" id="btnStartPush">Démarrer le push</button>
+            <button class="btn danger" id="btnStopPush">Arrêter le push</button>
+            <button class="btn" id="btnFillExample">Exemple</button>
+          </div>
+          <div class="col-12">
+            <label>Résultat</label>
+            <div class="out" id="pushOut"></div>
+          </div>
+        </div>
+        <div class="hint">Le push envoie réellement quand le stream est en direct. Endpoints OME : <code>/v1/vhosts/app/apps/STREAM:startPush</code> et <code>…:stopPush</code>.</div>
+      </div>
+
+      <div class="card" style="grid-column: span 12;">
+        <h2>Commandes utiles (serveur)</h2>
+        <div class="out" id="cmdOut"></div>
+        <div class="hint">Ces commandes sont à exécuter sur le VPS (SSH).</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STREAMS = Array.from({length: 10}, (_,i) => `stream${i+1}`);
+    const API_BASE = `${window.location.origin}/api`;
+
+    const $ = (id) => document.getElementById(id);
+    const fmtBps = (v) => {
+      const n = Number(v || 0);
+      if (!isFinite(n)) return '—';
+      const units = ['bps','Kbps','Mbps','Gbps'];
+      let x = n, u = 0;
+      while (x >= 1000 && u < units.length-1) { x/=1000; u++; }
+      return `${x.toFixed(u===0?0:2)} ${units[u]}`;
+    };
+
+    function b64(s){ return btoa(unescape(encodeURIComponent(s))); }
+    function getAuthHeader(){
+      const u = localStorage.getItem('ome_user') || '';
+      const p = localStorage.getItem('ome_pass') || '';
+      if (!u || !p) return null;
+      return `Basic ${b64(`${u}:${p}`)}`;
+    }
+
+    async function apiFetch(path, opts={}){
+      const headers = Object.assign({}, opts.headers || {});
+      const auth = getAuthHeader();
+      if (auth) headers['Authorization'] = auth;
+      if (!headers['Content-Type'] && opts.body) headers['Content-Type'] = 'application/json';
+      const res = await fetch(`${API_BASE}${path}`, Object.assign({}, opts, {headers}));
+      const text = await res.text();
+      let json = null;
+      try { json = JSON.parse(text); } catch {}
+      if (!res.ok) {
+        const msg = json?.message || json?.error?.message || `${res.status} ${res.statusText}`;
+        throw new Error(msg);
+      }
+      return json ?? text;
+    }
+
+    function makeLinkButton(url, label){
+      const a = document.createElement('a');
+      a.href = url;
+      a.textContent = label;
+      a.className = 'btn small';
+      a.target = '_blank';
+      a.rel = 'noopener';
+      return a;
+    }
+
+    function setHealth(state, text){
+      const dot = $('healthDot');
+      dot.classList.remove('ok','bad');
+      if (state === 'ok') dot.classList.add('ok');
+      if (state === 'bad') dot.classList.add('bad');
+      $('healthText').textContent = text;
+    }
+
+    async function refreshGlobal(){
+      $('lastError').textContent = '';
+      try{
+        const j = await apiFetch('/v1/stats/current');
+        const r = j.response || {};
+        $('kpiConnections').textContent = String(r.totalConnections ?? '—');
+        $('kpiIn').textContent = fmtBps(r.lastThroughputIn);
+        $('kpiOut').textContent = fmtBps(r.lastThroughputOut);
+        $('kpiUpdated').textContent = (r.lastUpdatedTime || '').replace('T',' ').slice(0,19) || '—';
+        setHealth('ok', 'OME API OK');
+      }catch(e){
+        $('kpiConnections').textContent = '—';
+        $('kpiIn').textContent = '—';
+        $('kpiOut').textContent = '—';
+        $('kpiUpdated').textContent = '—';
+        $('lastError').textContent = `Erreur API: ${e.message}`;
+        setHealth('bad', 'API KO (auth ?)');
+      }
+    }
+
+    async function refreshStreams(){
+      const tbody = $('streamsTbody');
+      tbody.innerHTML = '';
+      for (const s of STREAMS){
+        const tr = document.createElement('tr');
+        const tdName = document.createElement('td');
+        tdName.textContent = s;
+        tr.appendChild(tdName);
+
+        const tdState = document.createElement('td');
+        const badge = document.createElement('span');
+        badge.className = 'status';
+        badge.innerHTML = `<span class="dot"></span><span class="mono">…</span>`;
+        tdState.appendChild(badge);
+        tr.appendChild(tdState);
+
+        const playerUrl = `${window.location.origin}/${s}`;
+        const llhlsUrl = `${window.location.origin}/${s}/stream/llhls.m3u8`;
+        const srtUrl = `srt://${window.location.hostname}:9998?streamid=app/${s}/stream/master`;
+
+        const tdPlayer = document.createElement('td');
+        tdPlayer.appendChild(makeLinkButton(playerUrl, 'ouvrir'));
+        tr.appendChild(tdPlayer);
+
+        const tdHls = document.createElement('td');
+        tdHls.appendChild(makeLinkButton(llhlsUrl, 'llhls.m3u8'));
+        tr.appendChild(tdHls);
+
+        const tdSrt = document.createElement('td');
+        const copy = document.createElement('button');
+        copy.className = 'btn small';
+        copy.textContent = 'copier';
+        copy.onclick = async () => { await navigator.clipboard.writeText(srtUrl); copy.textContent='copié'; setTimeout(()=>copy.textContent='copier', 1200); };
+        tdSrt.appendChild(copy);
+        tdSrt.appendChild(document.createTextNode(' '));
+        const mono = document.createElement('span');
+        mono.className = 'mono';
+        mono.textContent = srtUrl;
+        tdSrt.appendChild(mono);
+        tr.appendChild(tdSrt);
+
+        tbody.appendChild(tr);
+
+        // async state
+        try{
+          const j = await apiFetch(`/v1/vhosts/app/apps/${s}/streams`);
+          const active = Array.isArray(j.response) ? j.response : [];
+          const on = active.length > 0;
+          badge.classList.toggle('ok', on);
+          badge.classList.toggle('bad', !on);
+          badge.querySelector('.dot').classList.toggle('ok', on);
+          badge.querySelector('.dot').classList.toggle('bad', !on);
+          badge.querySelector('.mono').textContent = on ? `ON (${active.join(',')})` : 'OFF';
+        }catch(e){
+          badge.classList.add('bad');
+          badge.querySelector('.dot').classList.add('bad');
+          badge.querySelector('.mono').textContent = '—';
+        }
+      }
+    }
+
+    function renderCommands(){
+      const ip = window.location.hostname;
+      $('cmdOut').textContent =
+`# Démarrer / redémarrer
+cd /home/ubuntu/ovenmedia
+docker compose -f docker-compose.yml -f docker-compose.monitoring.yml -f docker-compose.logging.yml up -d
+docker compose restart ovenmediaengine nginx-web nginx-proxy-manager
+
+# Tester stream actif (API)
+curl -u "admin:ome-iptv-2025" http://localhost:8081/v1/vhosts/app/apps/stream1/streams
+
+# Tester lecture LL-HLS
+curl -I https://${ip}/stream1/stream/llhls.m3u8
+
+# Push SRT → SRT (exemple)
+./scripts/srt-to-srt.sh start stream1 "srt://DESTINATION:9000?mode=caller&latency=120000&streamid=app/stream1/stream"
+./scripts/srt-to-srt.sh stop  stream1 "push-stream1-srt"
+`;
+    }
+
+    async function startPush(){
+      const s = $('pushStream').value;
+      const url = $('pushUrl').value.trim();
+      const id = ($('pushId').value.trim() || `push-${s}-srt`);
+      $('pushOut').textContent = '…';
+      try{
+        const body = {
+          id,
+          stream: { name: 'stream', variantNames: [] },
+          protocol: 'srt',
+          url,
+          streamKey: ''
+        };
+        const res = await apiFetch(`/v1/vhosts/app/apps/${s}:startPush`, { method: 'POST', body: JSON.stringify(body) });
+        $('pushOut').textContent = JSON.stringify(res, null, 2);
+      }catch(e){
+        $('pushOut').textContent = `Erreur: ${e.message}`;
+      }
+    }
+
+    async function stopPush(){
+      const s = $('pushStream').value;
+      const id = ($('pushId').value.trim() || `push-${s}-srt`);
+      $('pushOut').textContent = '…';
+      try{
+        const res = await apiFetch(`/v1/vhosts/app/apps/${s}:stopPush`, { method: 'POST', body: JSON.stringify({ id }) });
+        $('pushOut').textContent = JSON.stringify(res, null, 2);
+      }catch(e){
+        $('pushOut').textContent = `Erreur: ${e.message}`;
+      }
+    }
+
+    function fillExample(){
+      const s = $('pushStream').value;
+      $('pushId').value = `push-${s}-srt`;
+      $('pushUrl').value = `srt://DESTINATION:9000?mode=caller&latency=120000&streamid=app/${s}/stream`;
+    }
+
+    function init(){
+      // creds
+      $('apiUser').value = localStorage.getItem('ome_user') || 'admin';
+      $('apiPass').value = localStorage.getItem('ome_pass') || '';
+      $('saveCreds').onclick = () => {
+        localStorage.setItem('ome_user', $('apiUser').value.trim());
+        localStorage.setItem('ome_pass', $('apiPass').value);
+        refreshAll();
+      };
+      $('clearCreds').onclick = () => {
+        localStorage.removeItem('ome_user');
+        localStorage.removeItem('ome_pass');
+        $('apiPass').value = '';
+        refreshAll();
+      };
+
+      // push form
+      for (const s of STREAMS){
+        const opt = document.createElement('option');
+        opt.value = s; opt.textContent = s;
+        $('pushStream').appendChild(opt);
+      }
+      $('pushStream').value = 'stream1';
+      $('btnStartPush').onclick = startPush;
+      $('btnStopPush').onclick = stopPush;
+      $('btnFillExample').onclick = fillExample;
+      fillExample();
+
+      $('refreshAll').onclick = refreshAll;
+      renderCommands();
+      refreshAll();
+      setInterval(refreshAll, 15000);
+    }
+
+    async function refreshAll(){
+      await refreshGlobal();
+      await refreshStreams();
+    }
+
+    init();
+  </script>
+</body>
+</html>
+

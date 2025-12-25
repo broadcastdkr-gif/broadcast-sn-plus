@@ -1,0 +1,23 @@
+# Code Owners - Fichiers critiques nécessitant une review
+
+# Backend GrilleTV
+/GrilleTV_Pro_V4/backend/src/ @broadcastsnplus/backend-team
+/GrilleTV_Pro_V4/backend/prisma/ @broadcastsnplus/backend-team
+
+# Frontend GrilleTV
+/GrilleTV_Pro_V4/frontend/src/ @broadcastsnplus/frontend-team
+
+# Sunu Live Platform
+/sunu-live-platform/api/ @broadcastsnplus/backend-team
+/sunu-live-platform/admin-ui/ @broadcastsnplus/frontend-team
+
+# Configuration et sécurité
+/.github/ @broadcastsnplus/devops
+/.env.example @broadcastsnplus/devops
+/docker-compose.yml @broadcastsnplus/devops
+
+# Documentation
+/README.md @broadcastsnplus/documentation
+/CONTRIBUTING.md @broadcastsnplus/documentation
+/docs/ @broadcastsnplus/documentation
+

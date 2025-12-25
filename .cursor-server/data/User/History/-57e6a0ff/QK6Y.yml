@@ -1,0 +1,45 @@
+name: Lint Code
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  lint:
+    name: Lint All Projects
+    runs-on: ubuntu-latest
+    
+    strategy:
+      matrix:
+        project:
+          - name: 'GrilleTV Backend'
+            directory: './GrilleTV_Pro_V4/backend'
+            command: 'npm run lint || true'
+          - name: 'GrilleTV Frontend'
+            directory: './GrilleTV_Pro_V4/frontend'
+            command: 'npm run lint || true'
+          - name: 'Sunu Live API'
+            directory: './sunu-live-platform/api'
+            command: 'npm run lint || true'
+          - name: 'Sunu Live Admin UI'
+            directory: './sunu-live-platform/admin-ui'
+            command: 'npm run lint || true'
+    
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+      
+      - name: Install dependencies - ${{ matrix.project.name }}
+        working-directory: ${{ matrix.project.directory }}
+        run: npm ci || echo "No package.json found"
+      
+      - name: Run linter - ${{ matrix.project.name }}
+        working-directory: ${{ matrix.project.directory }}
+        run: ${{ matrix.project.command }}
+

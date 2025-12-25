@@ -1,0 +1,30 @@
+name: grilletv
+
+services:
+  backend:
+    build:
+      context: ./backend
+    container_name: grilletv-backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    volumes:
+      - ./backend/data:/app/data
+    networks:
+      - ovenmedia_default
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: grilletv-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - ovenmedia_default
+
+networks:
+  ovenmedia_default:
+    external: true
+

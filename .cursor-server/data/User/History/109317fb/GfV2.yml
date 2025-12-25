@@ -1,0 +1,12 @@
+logLevel: info
+logDestinations:
+  - stdout
+rtmp: true
+rtmpAddress: :1935
+srt: true
+srtAddress: :6000
+metrics: true
+metricsAddress: :9997
+paths:
+  all:
+    source: publisher

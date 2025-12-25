@@ -1,0 +1,21 @@
+{
+  "name": "galsen24tv-scheduler",
+  "version": "1.0.0",
+  "description": "Système de programmation automatique pour GaLSEN24 TV avec ErsatzTV",
+  "main": "scheduler/build.js",
+  "scripts": {
+    "build-schedule": "/snap/bin/node scheduler/build.js"
+  },
+  "keywords": [
+    "tv",
+    "scheduler",
+    "ersatztv",
+    "playlist",
+    "galsen24"
+  ],
+  "author": "GaLSEN24 TV",
+  "license": "MIT",
+  "engines": {
+    "node": ">=14.0.0"
+  }
+}

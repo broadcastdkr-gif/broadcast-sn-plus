@@ -1,0 +1,18 @@
+# Configuration Cron pour OvenMediaEngine IPTV
+# Installation : crontab -e
+# Puis copiez-collez ces lignes
+
+# Backup quotidien à 2h du matin
+0 2 * * * cd /home/ubuntu/ovenmedia && ./scripts/backup.sh >> ./logs/backup.log 2>&1
+
+# Health check toutes les 5 minutes
+*/5 * * * * cd /home/ubuntu/ovenmedia && ./scripts/health-check.sh >> ./logs/health-check.log 2>&1
+
+# Monitoring des streams toutes les 10 minutes
+*/10 * * * * cd /home/ubuntu/ovenmedia && ./scripts/monitor.sh --alert >> ./logs/monitor.log 2>&1
+
+# Rotation des logs quotidienne à 3h du matin
+0 3 * * * cd /home/ubuntu/ovenmedia && ./scripts/rotate-logs.sh >> ./logs/rotate.log 2>&1
+
+# Mise à jour hebdomadaire (dimanche à 4h)
+0 4 * * 0 cd /home/ubuntu/ovenmedia && ./scripts/update.sh --backup >> ./logs/update.log 2>&1

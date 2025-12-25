@@ -1,0 +1,44 @@
+{
+  "channels": [
+    {
+      "id": "galsen24",
+      "name": "GaLSEN24 TV",
+      "description": "Chaîne d'information et divertissement du Sénégal — Live + programmation 24/7",
+      "number": 24
+    }
+  ],
+
+  "templates": {
+    "programs": [
+      { "id": "morning", "title": "Réveil GaLSEN", "duration": 180 },
+      { "id": "news_loop", "title": "GaLSEN Info Continu", "duration": 120 },
+      { "id": "talk_societe", "title": "Parlons-en !", "duration": 60 },
+      { "id": "journal_midi", "title": "Journal de Midi", "duration": 30 },
+      { "id": "docs", "title": "GaLSEN Doc", "duration": 90 },
+      { "id": "urban24", "title": "Urban24 – Musique & Culture", "duration": 90 },
+      { "id": "diaspora", "title": "Diaspora Connect", "duration": 90 },
+      { "id": "sport", "title": "Mag Sport", "duration": 60 },
+      { "id": "flash", "title": "GaLSEN Actu – Le Flash", "duration": 60 },
+      { "id": "grand_journal", "title": "Le Grand Journal", "duration": 60 },
+      { "id": "magazine", "title": "Magazine du Soir", "duration": 60 },
+      { "id": "galsen_show", "title": "GaLSEN Show – Divertissement", "duration": 120 },
+      { "id": "night_replay", "title": "Rediffusions Automatiques", "duration": 420 }
+    ]
+  },
+
+  "schedule": [
+    { "time": "06:00", "program": "morning" },
+    { "time": "09:00", "program": "news_loop" },
+    { "time": "11:00", "program": "talk_societe" },
+    { "time": "12:00", "program": "journal_midi" },
+    { "time": "12:30", "program": "docs" },
+    { "time": "14:00", "program": "urban24" },
+    { "time": "15:30", "program": "diaspora" },
+    { "time": "17:00", "program": "sport" },
+    { "time": "18:00", "program": "flash" },
+    { "time": "19:00", "program": "grand_journal" },
+    { "time": "20:00", "program": "magazine" },
+    { "time": "21:00", "program": "galsen_show" },
+    { "time": "23:00", "program": "night_replay" }
+  ]
+}

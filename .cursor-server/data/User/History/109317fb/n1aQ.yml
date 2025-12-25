@@ -1,0 +1,27 @@
+logLevel: info
+logDestinations: [file, stdout]
+logFile: /var/log/mediamtx/mediamtx.log
+rtmp: yes
+rtmpAddress: :1935
+rtmpEncryption: no
+srt: yes
+srtAddress: :6000
+srtEncryption: no
+metrics: yes
+metricsAddress: :9997
+paths:
+  all:
+    source: publisher
+    sourceOnDemand: yes
+    sourceOnDemandStartTimeout: 10s
+    sourceOnDemandCloseAfter: 10s
+  srt:
+    source: publisher
+    sourceOnDemand: yes
+    sourceOnDemandStartTimeout: 10s
+    sourceOnDemandCloseAfter: 10s
+  rtmp:
+    source: publisher
+    sourceOnDemand: yes
+    sourceOnDemandStartTimeout: 10s
+    sourceOnDemandCloseAfter: 10s

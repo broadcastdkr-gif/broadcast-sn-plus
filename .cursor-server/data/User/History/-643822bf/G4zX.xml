@@ -1,0 +1,1063 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Server version="8">
+	<Name>OvenMediaEngine IPTV Server</Name>
+	<Type>origin</Type>
+	<IP>*</IP>
+	
+	<Bind>
+		<Managers>
+			<API>
+				<Port>8081</Port>
+				<WorkerCount>1</WorkerCount>
+			</API>
+		</Managers>
+		
+		<Providers>
+			<RTMP>
+				<Port>1935</Port>
+				<WorkerCount>1</WorkerCount>
+			</RTMP>
+			<SRT>
+				<Port>9000</Port>
+				<WorkerCount>1</WorkerCount>
+			</SRT>
+		</Providers>
+		
+		<Publishers>
+			<LLHLS>
+				<Port>3333</Port>
+				<TLSPort>3334</TLSPort>
+				<WorkerCount>1</WorkerCount>
+			</LLHLS>
+			<WebRTC>
+				<Signalling>
+					<Port>3333</Port>
+					<TLSPort>3334</TLSPort>
+					<WorkerCount>1</WorkerCount>
+				</Signalling>
+				<IceCandidates>
+					<IceCandidate>*:10000-10010/udp</IceCandidate>
+					<TcpRelay>*:3478</TcpRelay>
+				</IceCandidates>
+			</WebRTC>
+		</Publishers>
+	</Bind>
+	
+	<Managers>
+		<Host>
+			<Names>
+				<Name>*</Name>
+			</Names>
+		</Host>
+		<API>
+			<AccessToken>admin:ome-iptv-2025</AccessToken>
+			<CrossDomains>
+				<Url>*</Url>
+			</CrossDomains>
+		</API>
+	</Managers>
+	
+	<VirtualHosts>
+		<VirtualHost>
+			<Name>app</Name>
+			
+			<!--
+			IMPORTANT (RTMP/SRT) :
+			OME choisit le VirtualHost en fonction du domaine (hostname) utilisé par le client.
+			Si le domaine n'est pas listé ici, vous aurez l'erreur :
+			"Could not find VirtualHost for domain: iptv.broadcastsnplus.com"
+			-->
+			<Host>
+				<Names>
+					<!-- Votre domaine principal -->
+					<Name>iptv.broadcastsnplus.com</Name>
+					<!-- Fallback (IP, localhost, etc.) -->
+					<Name>*</Name>
+				</Names>
+			</Host>
+			
+			<Applications>
+			<!-- Application stream1 -->
+			<Application>
+				<Name>stream1</Name>
+				<Type>live</Type>
+				<OutputProfiles>
+					<OutputProfile>
+						<Name>bypass_stream</Name>
+						<!-- On force le nom de sortie à "stream" pour que les URLs de lecture soient stables -->
+						<OutputStreamName>stream</OutputStreamName>
+						<!-- Encodes minimum pour que LL-HLS/HLS génère des playlists (vidéo + audio) -->
+						<Encodes>
+							<Video>
+								<Name>bypass_video</Name>
+								<Bypass>true</Bypass>
+							</Video>
+							<Audio>
+								<Name>aac_audio</Name>
+								<Codec>aac</Codec>
+								<Bitrate>128000</Bitrate>
+								<Samplerate>48000</Samplerate>
+								<Channel>2</Channel>
+								<BypassIfMatch>
+									<Codec>eq</Codec>
+								</BypassIfMatch>
+							</Audio>
+						</Encodes>
+					</OutputProfile>
+				</OutputProfiles>
+				<!-- Activer l'ingest via RTMP + SRT pour cette application -->
+				<Providers>
+					<RTMP />
+					<SRT />
+				</Providers>
+				<Publishers>
+					<HLS><OriginMode>true</OriginMode><SegmentDuration>4</SegmentDuration><SegmentCount>4</SegmentCount><CreateDefaultPlaylist>true</CreateDefaultPlaylist></HLS>
+					<LLHLS><OriginMode>true</OriginMode><CreateDefaultPlaylist>true</CreateDefaultPlaylist></LLHLS>
+					
+					<!-- YouTube RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://a.rtmp.youtube.com/live2</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>YouTube</StreamName>
+					</Push>
+					-->
+					
+					<!-- Facebook RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live-api-s.facebook.com:80/rtmp</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Facebook</StreamName>
+					</Push>
+					-->
+					
+					<!-- Twitch RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.twitch.tv/app</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Twitch</StreamName>
+					</Push>
+					-->
+					
+					<!-- TikTok RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.tiktok.com/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>TikTok</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://votre-serveur.com:1935/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>CustomRTMP</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom SRT -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>srt://votre-serveur.com:9000</Url>
+						<Protocol>srt</Protocol>
+						<StreamName>CustomSRT</StreamName>
+					</Push>
+					-->
+				</Publishers>
+			</Application>
+			
+			<!-- Application stream2 -->
+			<Application>
+				<Name>stream2</Name>
+				<Type>live</Type>
+				<OutputProfiles>
+					<OutputProfile>
+						<Name>bypass_stream</Name>
+						<OutputStreamName>stream</OutputStreamName>
+						<!-- Encodes minimum pour que LL-HLS/HLS génère des playlists (vidéo + audio) -->
+						<Encodes>
+							<Video>
+								<Name>bypass_video</Name>
+								<Bypass>true</Bypass>
+							</Video>
+							<Audio>
+								<Name>aac_audio</Name>
+								<Codec>aac</Codec>
+								<Bitrate>128000</Bitrate>
+								<Samplerate>48000</Samplerate>
+								<Channel>2</Channel>
+								<BypassIfMatch>
+									<Codec>eq</Codec>
+								</BypassIfMatch>
+							</Audio>
+						</Encodes>
+					</OutputProfile>
+				</OutputProfiles>
+				<!-- Activer l'ingest via RTMP + SRT pour cette application -->
+				<Providers>
+					<RTMP />
+					<SRT />
+				</Providers>
+				<Publishers>
+					<HLS><OriginMode>true</OriginMode><SegmentDuration>4</SegmentDuration><SegmentCount>4</SegmentCount><CreateDefaultPlaylist>true</CreateDefaultPlaylist></HLS>
+					<LLHLS><OriginMode>true</OriginMode><CreateDefaultPlaylist>true</CreateDefaultPlaylist></LLHLS>
+					
+					<!-- YouTube RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://a.rtmp.youtube.com/live2</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>YouTube</StreamName>
+					</Push>
+					-->
+					
+					<!-- Facebook RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live-api-s.facebook.com:80/rtmp</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Facebook</StreamName>
+					</Push>
+					-->
+					
+					<!-- Twitch RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.twitch.tv/app</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Twitch</StreamName>
+					</Push>
+					-->
+					
+					<!-- TikTok RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.tiktok.com/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>TikTok</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://votre-serveur.com:1935/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>CustomRTMP</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom SRT -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>srt://votre-serveur.com:9000</Url>
+						<Protocol>srt</Protocol>
+						<StreamName>CustomSRT</StreamName>
+					</Push>
+					-->
+				</Publishers>
+			</Application>
+			
+			<!-- Application stream3 -->
+			<Application>
+				<Name>stream3</Name>
+				<Type>live</Type>
+				<OutputProfiles>
+					<OutputProfile>
+						<Name>bypass_stream</Name>
+						<OutputStreamName>stream</OutputStreamName>
+						<!-- Encodes minimum pour que LL-HLS/HLS génère des playlists (vidéo + audio) -->
+						<Encodes>
+							<Video>
+								<Name>bypass_video</Name>
+								<Bypass>true</Bypass>
+							</Video>
+							<Audio>
+								<Name>aac_audio</Name>
+								<Codec>aac</Codec>
+								<Bitrate>128000</Bitrate>
+								<Samplerate>48000</Samplerate>
+								<Channel>2</Channel>
+								<BypassIfMatch>
+									<Codec>eq</Codec>
+								</BypassIfMatch>
+							</Audio>
+						</Encodes>
+					</OutputProfile>
+				</OutputProfiles>
+				<!-- Activer l'ingest via RTMP + SRT pour cette application -->
+				<Providers>
+					<RTMP />
+					<SRT />
+				</Providers>
+				<Publishers>
+					<HLS><OriginMode>true</OriginMode><SegmentDuration>4</SegmentDuration><SegmentCount>4</SegmentCount><CreateDefaultPlaylist>true</CreateDefaultPlaylist></HLS>
+					<LLHLS><OriginMode>true</OriginMode><CreateDefaultPlaylist>true</CreateDefaultPlaylist></LLHLS>
+					
+					<!-- YouTube RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://a.rtmp.youtube.com/live2</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>YouTube</StreamName>
+					</Push>
+					-->
+					
+					<!-- Facebook RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live-api-s.facebook.com:80/rtmp</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Facebook</StreamName>
+					</Push>
+					-->
+					
+					<!-- Twitch RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.twitch.tv/app</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Twitch</StreamName>
+					</Push>
+					-->
+					
+					<!-- TikTok RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.tiktok.com/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>TikTok</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://votre-serveur.com:1935/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>CustomRTMP</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom SRT -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>srt://votre-serveur.com:9000</Url>
+						<Protocol>srt</Protocol>
+						<StreamName>CustomSRT</StreamName>
+					</Push>
+					-->
+				</Publishers>
+			</Application>
+			
+			<!-- Application stream4 -->
+			<Application>
+				<Name>stream4</Name>
+				<Type>live</Type>
+				<OutputProfiles>
+					<OutputProfile>
+						<Name>bypass_stream</Name>
+						<OutputStreamName>stream</OutputStreamName>
+						<!-- Encodes minimum pour que LL-HLS/HLS génère des playlists (vidéo + audio) -->
+						<Encodes>
+							<Video>
+								<Name>bypass_video</Name>
+								<Bypass>true</Bypass>
+							</Video>
+							<Audio>
+								<Name>aac_audio</Name>
+								<Codec>aac</Codec>
+								<Bitrate>128000</Bitrate>
+								<Samplerate>48000</Samplerate>
+								<Channel>2</Channel>
+								<BypassIfMatch>
+									<Codec>eq</Codec>
+								</BypassIfMatch>
+							</Audio>
+						</Encodes>
+					</OutputProfile>
+				</OutputProfiles>
+				<!-- Activer l'ingest via RTMP + SRT pour cette application -->
+				<Providers>
+					<RTMP />
+					<SRT />
+				</Providers>
+				<Publishers>
+					<HLS><OriginMode>true</OriginMode><SegmentDuration>4</SegmentDuration><SegmentCount>4</SegmentCount><CreateDefaultPlaylist>true</CreateDefaultPlaylist></HLS>
+					<LLHLS><OriginMode>true</OriginMode><CreateDefaultPlaylist>true</CreateDefaultPlaylist></LLHLS>
+					
+					<!-- YouTube RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://a.rtmp.youtube.com/live2</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>YouTube</StreamName>
+					</Push>
+					-->
+					
+					<!-- Facebook RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live-api-s.facebook.com:80/rtmp</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Facebook</StreamName>
+					</Push>
+					-->
+					
+					<!-- Twitch RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.twitch.tv/app</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Twitch</StreamName>
+					</Push>
+					-->
+					
+					<!-- TikTok RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.tiktok.com/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>TikTok</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://votre-serveur.com:1935/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>CustomRTMP</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom SRT -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>srt://votre-serveur.com:9000</Url>
+						<Protocol>srt</Protocol>
+						<StreamName>CustomSRT</StreamName>
+					</Push>
+					-->
+				</Publishers>
+			</Application>
+			
+			<!-- Application stream5 -->
+			<Application>
+				<Name>stream5</Name>
+				<Type>live</Type>
+				<OutputProfiles>
+					<OutputProfile>
+						<Name>bypass_stream</Name>
+						<OutputStreamName>stream</OutputStreamName>
+						<!-- Encodes minimum pour que LL-HLS/HLS génère des playlists (vidéo + audio) -->
+						<Encodes>
+							<Video>
+								<Name>bypass_video</Name>
+								<Bypass>true</Bypass>
+							</Video>
+							<Audio>
+								<Name>aac_audio</Name>
+								<Codec>aac</Codec>
+								<Bitrate>128000</Bitrate>
+								<Samplerate>48000</Samplerate>
+								<Channel>2</Channel>
+								<BypassIfMatch>
+									<Codec>eq</Codec>
+								</BypassIfMatch>
+							</Audio>
+						</Encodes>
+					</OutputProfile>
+				</OutputProfiles>
+				<!-- Activer l'ingest via RTMP + SRT pour cette application -->
+				<Providers>
+					<RTMP />
+					<SRT />
+				</Providers>
+				<Publishers>
+					<HLS><OriginMode>true</OriginMode><SegmentDuration>4</SegmentDuration><SegmentCount>4</SegmentCount><CreateDefaultPlaylist>true</CreateDefaultPlaylist></HLS>
+					<LLHLS><OriginMode>true</OriginMode><CreateDefaultPlaylist>true</CreateDefaultPlaylist></LLHLS>
+					
+					<!-- YouTube RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://a.rtmp.youtube.com/live2</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>YouTube</StreamName>
+					</Push>
+					-->
+					
+					<!-- Facebook RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live-api-s.facebook.com:80/rtmp</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Facebook</StreamName>
+					</Push>
+					-->
+					
+					<!-- Twitch RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.twitch.tv/app</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Twitch</StreamName>
+					</Push>
+					-->
+					
+					<!-- TikTok RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.tiktok.com/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>TikTok</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://votre-serveur.com:1935/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>CustomRTMP</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom SRT -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>srt://votre-serveur.com:9000</Url>
+						<Protocol>srt</Protocol>
+						<StreamName>CustomSRT</StreamName>
+					</Push>
+					-->
+				</Publishers>
+			</Application>
+			
+			<!-- Application stream6 -->
+			<Application>
+				<Name>stream6</Name>
+				<Type>live</Type>
+				<OutputProfiles>
+					<OutputProfile>
+						<Name>bypass_stream</Name>
+						<OutputStreamName>stream</OutputStreamName>
+						<!-- Encodes minimum pour que LL-HLS/HLS génère des playlists (vidéo + audio) -->
+						<Encodes>
+							<Video>
+								<Name>bypass_video</Name>
+								<Bypass>true</Bypass>
+							</Video>
+							<Audio>
+								<Name>aac_audio</Name>
+								<Codec>aac</Codec>
+								<Bitrate>128000</Bitrate>
+								<Samplerate>48000</Samplerate>
+								<Channel>2</Channel>
+								<BypassIfMatch>
+									<Codec>eq</Codec>
+								</BypassIfMatch>
+							</Audio>
+						</Encodes>
+					</OutputProfile>
+				</OutputProfiles>
+				<!-- Activer l'ingest via RTMP + SRT pour cette application -->
+				<Providers>
+					<RTMP />
+					<SRT />
+				</Providers>
+				<Publishers>
+					<HLS><OriginMode>true</OriginMode><SegmentDuration>4</SegmentDuration><SegmentCount>4</SegmentCount><CreateDefaultPlaylist>true</CreateDefaultPlaylist></HLS>
+					<LLHLS><OriginMode>true</OriginMode><CreateDefaultPlaylist>true</CreateDefaultPlaylist></LLHLS>
+					
+					<!-- YouTube RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://a.rtmp.youtube.com/live2</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>YouTube</StreamName>
+					</Push>
+					-->
+					
+					<!-- Facebook RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live-api-s.facebook.com:80/rtmp</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Facebook</StreamName>
+					</Push>
+					-->
+					
+					<!-- Twitch RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.twitch.tv/app</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Twitch</StreamName>
+					</Push>
+					-->
+					
+					<!-- TikTok RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.tiktok.com/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>TikTok</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://votre-serveur.com:1935/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>CustomRTMP</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom SRT -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>srt://votre-serveur.com:9000</Url>
+						<Protocol>srt</Protocol>
+						<StreamName>CustomSRT</StreamName>
+					</Push>
+					-->
+				</Publishers>
+			</Application>
+			
+			<!-- Application stream7 -->
+			<Application>
+				<Name>stream7</Name>
+				<Type>live</Type>
+				<OutputProfiles>
+					<OutputProfile>
+						<Name>bypass_stream</Name>
+						<OutputStreamName>stream</OutputStreamName>
+						<!-- Encodes minimum pour que LL-HLS/HLS génère des playlists (vidéo + audio) -->
+						<Encodes>
+							<Video>
+								<Name>bypass_video</Name>
+								<Bypass>true</Bypass>
+							</Video>
+							<Audio>
+								<Name>aac_audio</Name>
+								<Codec>aac</Codec>
+								<Bitrate>128000</Bitrate>
+								<Samplerate>48000</Samplerate>
+								<Channel>2</Channel>
+								<BypassIfMatch>
+									<Codec>eq</Codec>
+								</BypassIfMatch>
+							</Audio>
+						</Encodes>
+					</OutputProfile>
+				</OutputProfiles>
+				<!-- Activer l'ingest via RTMP + SRT pour cette application -->
+				<Providers>
+					<RTMP />
+					<SRT />
+				</Providers>
+				<Publishers>
+					<HLS><OriginMode>true</OriginMode><SegmentDuration>4</SegmentDuration><SegmentCount>4</SegmentCount><CreateDefaultPlaylist>true</CreateDefaultPlaylist></HLS>
+					<LLHLS><OriginMode>true</OriginMode><CreateDefaultPlaylist>true</CreateDefaultPlaylist></LLHLS>
+					
+					<!-- YouTube RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://a.rtmp.youtube.com/live2</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>YouTube</StreamName>
+					</Push>
+					-->
+					
+					<!-- Facebook RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live-api-s.facebook.com:80/rtmp</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Facebook</StreamName>
+					</Push>
+					-->
+					
+					<!-- Twitch RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.twitch.tv/app</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Twitch</StreamName>
+					</Push>
+					-->
+					
+					<!-- TikTok RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.tiktok.com/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>TikTok</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://votre-serveur.com:1935/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>CustomRTMP</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom SRT -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>srt://votre-serveur.com:9000</Url>
+						<Protocol>srt</Protocol>
+						<StreamName>CustomSRT</StreamName>
+					</Push>
+					-->
+				</Publishers>
+			</Application>
+			
+			<!-- Application stream8 -->
+			<Application>
+				<Name>stream8</Name>
+				<Type>live</Type>
+				<OutputProfiles>
+					<OutputProfile>
+						<Name>bypass_stream</Name>
+						<OutputStreamName>stream</OutputStreamName>
+						<!-- Encodes minimum pour que LL-HLS/HLS génère des playlists (vidéo + audio) -->
+						<Encodes>
+							<Video>
+								<Name>bypass_video</Name>
+								<Bypass>true</Bypass>
+							</Video>
+							<Audio>
+								<Name>aac_audio</Name>
+								<Codec>aac</Codec>
+								<Bitrate>128000</Bitrate>
+								<Samplerate>48000</Samplerate>
+								<Channel>2</Channel>
+								<BypassIfMatch>
+									<Codec>eq</Codec>
+								</BypassIfMatch>
+							</Audio>
+						</Encodes>
+					</OutputProfile>
+				</OutputProfiles>
+				<!-- Activer l'ingest via RTMP + SRT pour cette application -->
+				<Providers>
+					<RTMP />
+					<SRT />
+				</Providers>
+				<Publishers>
+					<HLS><OriginMode>true</OriginMode><SegmentDuration>4</SegmentDuration><SegmentCount>4</SegmentCount><CreateDefaultPlaylist>true</CreateDefaultPlaylist></HLS>
+					<LLHLS><OriginMode>true</OriginMode><CreateDefaultPlaylist>true</CreateDefaultPlaylist></LLHLS>
+					
+					<!-- YouTube RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://a.rtmp.youtube.com/live2</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>YouTube</StreamName>
+					</Push>
+					-->
+					
+					<!-- Facebook RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live-api-s.facebook.com:80/rtmp</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Facebook</StreamName>
+					</Push>
+					-->
+					
+					<!-- Twitch RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.twitch.tv/app</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Twitch</StreamName>
+					</Push>
+					-->
+					
+					<!-- TikTok RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.tiktok.com/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>TikTok</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://votre-serveur.com:1935/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>CustomRTMP</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom SRT -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>srt://votre-serveur.com:9000</Url>
+						<Protocol>srt</Protocol>
+						<StreamName>CustomSRT</StreamName>
+					</Push>
+					-->
+				</Publishers>
+			</Application>
+			
+			<!-- Application stream9 -->
+			<Application>
+				<Name>stream9</Name>
+				<Type>live</Type>
+				<OutputProfiles>
+					<OutputProfile>
+						<Name>bypass_stream</Name>
+						<OutputStreamName>stream</OutputStreamName>
+						<!-- Encodes minimum pour que LL-HLS/HLS génère des playlists (vidéo + audio) -->
+						<Encodes>
+							<Video>
+								<Name>bypass_video</Name>
+								<Bypass>true</Bypass>
+							</Video>
+							<Audio>
+								<Name>aac_audio</Name>
+								<Codec>aac</Codec>
+								<Bitrate>128000</Bitrate>
+								<Samplerate>48000</Samplerate>
+								<Channel>2</Channel>
+								<BypassIfMatch>
+									<Codec>eq</Codec>
+								</BypassIfMatch>
+							</Audio>
+						</Encodes>
+					</OutputProfile>
+				</OutputProfiles>
+				<!-- Activer l'ingest via RTMP + SRT pour cette application -->
+				<Providers>
+					<RTMP />
+					<SRT />
+				</Providers>
+				<Publishers>
+					<HLS><OriginMode>true</OriginMode><SegmentDuration>4</SegmentDuration><SegmentCount>4</SegmentCount><CreateDefaultPlaylist>true</CreateDefaultPlaylist></HLS>
+					<LLHLS><OriginMode>true</OriginMode><CreateDefaultPlaylist>true</CreateDefaultPlaylist></LLHLS>
+					
+					<!-- YouTube RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://a.rtmp.youtube.com/live2</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>YouTube</StreamName>
+					</Push>
+					-->
+					
+					<!-- Facebook RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live-api-s.facebook.com:80/rtmp</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Facebook</StreamName>
+					</Push>
+					-->
+					
+					<!-- Twitch RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.twitch.tv/app</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Twitch</StreamName>
+					</Push>
+					-->
+					
+					<!-- TikTok RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.tiktok.com/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>TikTok</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://votre-serveur.com:1935/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>CustomRTMP</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom SRT -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>srt://votre-serveur.com:9000</Url>
+						<Protocol>srt</Protocol>
+						<StreamName>CustomSRT</StreamName>
+					</Push>
+					-->
+				</Publishers>
+			</Application>
+			
+			<!-- Application stream10 -->
+			<Application>
+				<Name>stream10</Name>
+				<Type>live</Type>
+				<OutputProfiles>
+					<OutputProfile>
+						<Name>bypass_stream</Name>
+						<OutputStreamName>stream</OutputStreamName>
+						<!-- Encodes minimum pour que LL-HLS/HLS génère des playlists (vidéo + audio) -->
+						<Encodes>
+							<Video>
+								<Name>bypass_video</Name>
+								<Bypass>true</Bypass>
+							</Video>
+							<Audio>
+								<Name>aac_audio</Name>
+								<Codec>aac</Codec>
+								<Bitrate>128000</Bitrate>
+								<Samplerate>48000</Samplerate>
+								<Channel>2</Channel>
+								<BypassIfMatch>
+									<Codec>eq</Codec>
+								</BypassIfMatch>
+							</Audio>
+						</Encodes>
+					</OutputProfile>
+				</OutputProfiles>
+				<!-- Activer l'ingest via RTMP + SRT pour cette application -->
+				<Providers>
+					<RTMP />
+					<SRT />
+				</Providers>
+				<Publishers>
+					<HLS><OriginMode>true</OriginMode><SegmentDuration>4</SegmentDuration><SegmentCount>4</SegmentCount><CreateDefaultPlaylist>true</CreateDefaultPlaylist></HLS>
+					<LLHLS><OriginMode>true</OriginMode><CreateDefaultPlaylist>true</CreateDefaultPlaylist></LLHLS>
+					
+					<!-- YouTube RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://a.rtmp.youtube.com/live2</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>YouTube</StreamName>
+					</Push>
+					-->
+					
+					<!-- Facebook RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live-api-s.facebook.com:80/rtmp</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Facebook</StreamName>
+					</Push>
+					-->
+					
+					<!-- Twitch RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.twitch.tv/app</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>Twitch</StreamName>
+					</Push>
+					-->
+					
+					<!-- TikTok RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://live.tiktok.com/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>TikTok</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom RTMP -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>rtmp://votre-serveur.com:1935/live</Url>
+						<Protocol>rtmp</Protocol>
+						<StreamName>CustomRTMP</StreamName>
+					</Push>
+					-->
+					
+					<!-- Custom SRT -->
+					<!--
+					<Push>
+						<StreamKey>← REMPLIR TA CLÉ ICI</StreamKey>
+						<Url>srt://votre-serveur.com:9000</Url>
+						<Protocol>srt</Protocol>
+						<StreamName>CustomSRT</StreamName>
+					</Push>
+					-->
+				</Publishers>
+			</Application>
+			</Applications>
+		</VirtualHost>
+	</VirtualHosts>
+</Server>

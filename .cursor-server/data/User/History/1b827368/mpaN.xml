@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Logger>
+	<LogPath>/var/log/ovenmediaengine</LogPath>
+	<LogLevel>info</LogLevel>
+	<MaxLogFileSize>100000000</MaxLogFileSize>
+</Logger>

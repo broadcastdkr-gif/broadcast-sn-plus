@@ -1,0 +1,19 @@
+[Unit]
+Description=GrilleTV Pro V4 Backend API
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/GrilleTV_Pro_V4/backend
+Environment="NODE_ENV=production"
+Environment="PATH=/snap/bin:/usr/bin:/usr/local/bin:/bin"
+ExecStart=/snap/bin/node /home/ubuntu/GrilleTV_Pro_V4/backend/node_modules/tsx/dist/cli.mjs watch src/server.ts
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
+

@@ -1,0 +1,19 @@
+# Configuration OvenMediaEngine IPTV
+# Copiez ce fichier en config.env et remplissez les valeurs
+
+# API OvenMediaEngine
+OME_API_USER=admin
+OME_API_PASS=ome-iptv-2025
+
+# Telegram Notifications (optionnel)
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=
+
+# Email pour les alertes (optionnel)
+ALERT_EMAIL=
+
+# Domaine
+DOMAIN=iptv.broadcastsnplus.com
+
+# IP du serveur
+SERVER_IP=51.75.204.180

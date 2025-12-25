@@ -1,0 +1,58 @@
+groups:
+  - name: streaming_alerts
+    interval: 30s
+    rules:
+      - alert: StreamInputLost
+        expr: up{job="mediamtx"} == 0
+        for: 5s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Stream input lost for more than 5 seconds"
+          description: "MediaMTX is not receiving input for stream {{ $labels.instance }}"
+
+      - alert: FFmpegProcessDown
+        expr: process_up{job="api"} == 0
+        for: 10s
+        labels:
+          severity: critical
+        annotations:
+          summary: "FFmpeg process crashed"
+          description: "FFmpeg process for stream {{ $labels.stream }} has stopped"
+
+      - alert: HighCPUUsage
+        expr: 100 - (avg by(instance) (irate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High CPU usage detected"
+          description: "CPU usage is above 85% on {{ $labels.instance }}"
+
+      - alert: NoHLSOutput
+        expr: rate(mediamtx_path_bytes_received[10s]) == 0
+        for: 10s
+        labels:
+          severity: critical
+        annotations:
+          summary: "No HLS output generated"
+          description: "No HLS segments have been generated in the last 10 seconds"
+
+      - alert: HighMemoryUsage
+        expr: (node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes) / node_memory_MemTotal_bytes * 100 > 90
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High memory usage"
+          description: "Memory usage is above 90% on {{ $labels.instance }}"
+
+      - alert: DiskSpaceLow
+        expr: (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * 100 < 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Low disk space"
+          description: "Disk space is below 10% on {{ $labels.instance }}"
+

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 
+	Note: OvenMediaEngine utilise principalement l'API REST pour configurer les applications.
+	Ce fichier est conservé pour référence, mais la configuration se fait via l'API ou l'interface web.
+	
+	Pour configurer les applications et profils de transcodage :
+	1. Accédez à l'API : http://VOTRE_IP:8080
+	2. Ou utilisez le script configure-ome.sh fourni
+-->
+<Origin>
+	<Location>/</Location>
+	<Pass>
+		<Stream>
+			<Names>
+				<Name>*</Name>
+			</Names>
+		</Stream>
+	</Pass>
+</Origin>

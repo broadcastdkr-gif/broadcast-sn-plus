@@ -1,0 +1,466 @@
+{
+  "exportDate": "2025-12-23T17:35:32.976Z",
+  "version": "2.1",
+  "totalPrograms": 31,
+  "programs": [
+    {
+      "id": "ttv-2025-001",
+      "title": "LECTURE SAINT CORAN",
+      "category": "prieres-khassida",
+      "typeDiffusion": "PAD",
+      "start": "05:00",
+      "end": "06:00",
+      "duration": 60,
+      "description": "",
+      "days": [
+        "Lundi",
+        "Mardi",
+        "Mercredi",
+        "Jeudi",
+        "Vendredi",
+        "Samedi",
+        "Dimanche"
+      ]
+    },
+    {
+      "id": "ttv-2025-002",
+      "title": "LECTURE XASSIDA",
+      "category": "prieres-khassida",
+      "typeDiffusion": "PAD",
+      "start": "06:00",
+      "end": "06:30",
+      "duration": 30,
+      "description": "",
+      "days": [
+        "Lundi",
+        "Mardi",
+        "Mercredi",
+        "Jeudi",
+        "Vendredi",
+        "Samedi",
+        "Dimanche"
+      ]
+    },
+    {
+      "id": "ttv-2025-003",
+      "title": "CAPSULES (3X 5MN): FONK SA REEW CULTURE. CIVISME. ENVIRONNEMENT",
+      "category": "jeunesse-education",
+      "typeDiffusion": "PAD",
+      "start": "06:30",
+      "end": "06:45",
+      "duration": 15,
+      "description": "",
+      "days": [
+        "Lundi",
+        "Mercredi",
+        "Vendredi"
+      ]
+    },
+    {
+      "id": "ttv-2025-004",
+      "title": "CAPSULES (3X 5MN): XELKOOM : ECO. POP SOCIAL DÉVELOPPE",
+      "category": "jeunesse-education",
+      "typeDiffusion": "PAD",
+      "start": "06:30",
+      "end": "06:45",
+      "duration": 15,
+      "description": "",
+      "days": [
+        "Mardi",
+        "Jeudi",
+        "Samedi",
+        "Dimanche"
+      ]
+    },
+    {
+      "id": "ttv-2025-005",
+      "title": "AU PROGRAMME TEASERS",
+      "category": "clips-transitions-religieuses",
+      "typeDiffusion": "PAD",
+      "start": "06:45",
+      "end": "06:55",
+      "duration": 10,
+      "description": "",
+      "days": [
+        "Lundi",
+        "Mardi",
+        "Mercredi",
+        "Jeudi",
+        "Vendredi"
+      ]
+    },
+    {
+      "id": "ttv-2025-006",
+      "title": "COMMERCIAL OU B. A",
+      "category": "publicites-sponsoring",
+      "typeDiffusion": "ADS",
+      "start": "06:55",
+      "end": "07:00",
+      "duration": 5,
+      "description": "",
+      "days": [
+        "Lundi",
+        "Mardi",
+        "Mercredi",
+        "Jeudi",
+        "Vendredi"
+      ]
+    },
+    {
+      "id": "ttv-2025-007",
+      "title": "LE JOURNAL DE TOUBA WLF & ARAB (2X13MN)",
+      "category": "actualites-jt",
+      "typeDiffusion": "LIVE",
+      "start": "07:00",
+      "end": "07:26",
+      "duration": 26,
+      "description": "",
+      "days": [
+        "Lundi",
+        "Mardi",
+        "Mercredi",
+        "Jeudi",
+        "Vendredi"
+      ]
+    },
+    {
+      "id": "ttv-2025-008",
+      "title": "COMMERCIAL OU B. A",
+      "category": "publicites-sponsoring",
+      "typeDiffusion": "ADS",
+      "start": "07:26",
+      "end": "07:30",
+      "duration": 4,
+      "description": "",
+      "days": [
+        "Lundi",
+        "Mardi",
+        "Mercredi",
+        "Jeudi",
+        "Vendredi"
+      ]
+    },
+    {
+      "id": "ttv-2025-009",
+      "title": "FATALIKU (LES ARCHIVES)",
+      "category": "emissions-religieuses-generales",
+      "typeDiffusion": "PAD",
+      "start": "07:30",
+      "end": "07:43",
+      "duration": 13,
+      "description": "",
+      "days": [
+        "Lundi"
+      ]
+    },
+    {
+      "id": "ttv-2025-010",
+      "title": "13MN SPORTS",
+      "category": "jeunesse-education",
+      "typeDiffusion": "PAD",
+      "start": "07:30",
+      "end": "07:43",
+      "duration": 13,
+      "description": "",
+      "days": [
+        "Mardi"
+      ]
+    },
+    {
+      "id": "ttv-2025-011",
+      "title": "AU PROGRAMME TEASERS",
+      "category": "clips-transitions-religieuses",
+      "typeDiffusion": "PAD",
+      "start": "07:45",
+      "end": "07:58",
+      "duration": 13,
+      "description": "",
+      "days": [
+        "Lundi",
+        "Mardi",
+        "Mercredi",
+        "Jeudi",
+        "Vendredi"
+      ]
+    },
+    {
+      "id": "ttv-2025-012",
+      "title": "INTERMÉDE XASSIDA",
+      "category": "prieres-khassida",
+      "typeDiffusion": "PAD",
+      "start": "07:58",
+      "end": "08:00",
+      "duration": 2,
+      "description": "",
+      "days": [
+        "Lundi",
+        "Mardi",
+        "Mercredi",
+        "Jeudi",
+        "Vendredi"
+      ]
+    },
+    {
+      "id": "ttv-2025-019",
+      "title": "REDIF: AVENUE CHEIKH AHMADOU BAMBA",
+      "category": "emissions-religieuses-generales",
+      "typeDiffusion": "REPLAY",
+      "start": "10:00",
+      "end": "11:00",
+      "duration": 60,
+      "description": "",
+      "days": [
+        "Lundi"
+      ]
+    },
+    {
+      "id": "ttv-2025-020",
+      "title": "REDIF: FAWZEYNI",
+      "category": "emissions-religieuses-generales",
+      "typeDiffusion": "REPLAY",
+      "start": "10:00",
+      "end": "11:00",
+      "duration": 60,
+      "description": "",
+      "days": [
+        "Mardi"
+      ]
+    },
+    {
+      "id": "ttv-2025-021",
+      "title": "REDIF: DAARA J / TALAATAY MAME CHEIKH IBRA",
+      "category": "emissions-religieuses-generales",
+      "typeDiffusion": "REPLAY",
+      "start": "10:00",
+      "end": "11:00",
+      "duration": 60,
+      "description": "",
+      "days": [
+        "Mercredi"
+      ]
+    },
+    {
+      "id": "ttv-2025-022",
+      "title": "REDIF: KEN DU SERIGNE BI",
+      "category": "emissions-religieuses-generales",
+      "typeDiffusion": "REPLAY",
+      "start": "10:00",
+      "end": "11:00",
+      "duration": 60,
+      "description": "",
+      "days": [
+        "Jeudi"
+      ]
+    },
+    {
+      "id": "ttv-2025-023",
+      "title": "CONFERENCE ISLAMIQUE",
+      "category": "emissions-religieuses-generales",
+      "typeDiffusion": "PAD",
+      "start": "10:00",
+      "end": "11:00",
+      "duration": 60,
+      "description": "",
+      "days": [
+        "Vendredi"
+      ]
+    },
+    {
+      "id": "ttv-2025-024",
+      "title": "GOX GOXAAN",
+      "category": "emissions-religieuses-generales",
+      "typeDiffusion": "PAD",
+      "start": "10:00",
+      "end": "11:00",
+      "duration": 60,
+      "description": "",
+      "days": [
+        "Samedi"
+      ]
+    },
+    {
+      "id": "ttv-2025-025",
+      "title": "REDIF: DIALOGUE DIRECT",
+      "category": "emissions-religieuses-generales",
+      "typeDiffusion": "REPLAY",
+      "start": "10:00",
+      "end": "11:00",
+      "duration": 60,
+      "description": "",
+      "days": [
+        "Dimanche"
+      ]
+    },
+    {
+      "id": "ttv-2025-026",
+      "title": "LE JOURNAL DE TOUBA WLF & ARAB (2X15MN)",
+      "category": "actualites-jt",
+      "typeDiffusion": "PAD",
+      "start": "12:00",
+      "end": "12:30",
+      "duration": 30,
+      "description": "",
+      "days": [
+        "Lundi",
+        "Mardi",
+        "Mercredi",
+        "Jeudi",
+        "Vendredi"
+      ]
+    },
+    {
+      "id": "ttv-2025-027",
+      "title": "DEKIN DIRECT 90MN",
+      "category": "emissions-religieuses-generales",
+      "typeDiffusion": "LIVE",
+      "start": "15:00",
+      "end": "16:30",
+      "duration": 90,
+      "description": "",
+      "days": [
+        "Lundi",
+        "Mardi",
+        "Mercredi",
+        "Jeudi"
+      ]
+    },
+    {
+      "id": "ttv-2025-029",
+      "title": "CAFÉ TOUBA",
+      "category": "emissions-religieuses-generales",
+      "typeDiffusion": "LIVE",
+      "start": "18:00",
+      "end": "19:00",
+      "duration": 60,
+      "description": "",
+      "days": [
+        "Lundi",
+        "Mardi"
+      ]
+    },
+    {
+      "id": "ttv-2025-032",
+      "title": "SAHADATOU DARAYNI / ANIMATION RELIGIEUSE",
+      "category": "emissions-religieuses-generales",
+      "typeDiffusion": "PAD",
+      "start": "18:00",
+      "end": "19:00",
+      "duration": 60,
+      "description": "",
+      "days": [
+        "Vendredi"
+      ]
+    },
+    {
+      "id": "ttv-2025-033",
+      "title": "REDIF: INTERVIEW EXCLUSIVE",
+      "category": "emissions-religieuses-generales",
+      "typeDiffusion": "REPLAY",
+      "start": "18:00",
+      "end": "19:00",
+      "duration": 60,
+      "description": "",
+      "days": [
+        "Samedi"
+      ]
+    },
+    {
+      "id": "ttv-2025-034",
+      "title": "MURID (XIDMA)",
+      "category": "emissions-religieuses-generales",
+      "typeDiffusion": "PAD",
+      "start": "19:00",
+      "end": "20:00",
+      "duration": 60,
+      "description": "",
+      "days": [
+        "Samedi"
+      ]
+    },
+    {
+      "id": "ttv-2025-035",
+      "title": "MURID (XARALA)",
+      "category": "emissions-religieuses-generales",
+      "typeDiffusion": "PAD",
+      "start": "19:00",
+      "end": "20:00",
+      "duration": 60,
+      "description": "",
+      "days": [
+        "Dimanche"
+      ]
+    },
+    {
+      "id": "ttv-2025-036",
+      "title": "FAWZEYNI",
+      "category": "magazine",
+      "typeDiffusion": "LIVE",
+      "start": "21:30",
+      "end": "22:30",
+      "duration": 60,
+      "description": "",
+      "days": [
+        "Lundi"
+      ]
+    },
+    {
+      "id": "ttv-2025-039",
+      "title": "REPLAY PROGRAMME DU JOUR",
+      "category": "clips-transitions-religieuses",
+      "typeDiffusion": "REPLAY",
+      "start": "00:00",
+      "end": "05:00",
+      "duration": 300,
+      "description": "",
+      "days": [
+        "Lundi",
+        "Mardi",
+        "Mercredi",
+        "Jeudi",
+        "Vendredi",
+        "Samedi",
+        "Dimanche"
+      ]
+    },
+    {
+      "id": "ONOnvRsobfCAyJvT2P8de",
+      "title": "Mbegum Touba",
+      "category": "divertissement",
+      "typeDiffusion": "LIVE",
+      "start": "18:00",
+      "end": "19:00",
+      "duration": 60,
+      "description": "",
+      "days": [
+        "Mercredi",
+        "Jeudi"
+      ]
+    },
+    {
+      "id": "z8qSl3T5mhV1gGklIBzr5",
+      "title": "KEN DU SERIGNE BI",
+      "category": "divertissement",
+      "typeDiffusion": "LIVE",
+      "start": "21:30",
+      "end": "23:00",
+      "duration": 90,
+      "description": "",
+      "days": [
+        "Mercredi"
+      ]
+    },
+    {
+      "id": "ndN5x-01sK4kUFpPuz3WW",
+      "title": "TALATA OU DAARA J",
+      "category": "culture",
+      "typeDiffusion": "LIVE",
+      "start": "21:30",
+      "end": "22:30",
+      "duration": 60,
+      "description": "",
+      "days": [
+        "Mardi"
+      ]
+    }
+  ]
+}

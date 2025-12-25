@@ -1,0 +1,19 @@
+# Configuration IPTV (NE PAS COMMIT)
+
+# Telegram (⚠️ ne jamais coller ici un token déjà exposé publiquement)
+TELEGRAM_BOT_TOKEN=8489082512:AAEd_XA7SGqvP-S-1iq91f8Ra7sQcXYdjNo
+TELEGRAM_CHAT_ID=2037993135
+
+# Watchdog (streams attendus ON, séparés par virgules)
+WATCHDOG_EXPECTED_STREAMS=stream1
+
+# Seuils alertes (en %)
+DISK_WARN_PCT=80
+DISK_CRIT_PCT=90
+MEM_WARN_PCT=85
+MEM_CRIT_PCT=95
+CPU_WARN_PCT=80
+CPU_CRIT_PCT=90
+
+# Anti-spam alertes Telegram (secondes)
+ALERT_SUPPRESS_SECONDS=300

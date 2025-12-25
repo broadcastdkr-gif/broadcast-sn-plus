@@ -1,0 +1,111 @@
+.logs-page h1 {
+  font-size: 32px;
+  color: #f1f5f9;
+  margin-bottom: 30px;
+}
+
+.logs-container {
+  display: flex;
+  gap: 20px;
+  height: calc(100vh - 200px);
+}
+
+.streams-sidebar {
+  width: 250px;
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 20px;
+}
+
+.streams-sidebar h3 {
+  color: #cbd5e1;
+  margin-bottom: 15px;
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.stream-log-btn {
+  width: 100%;
+  padding: 10px;
+  margin-bottom: 8px;
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  color: #cbd5e1;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.stream-log-btn:hover {
+  background: #334155;
+  color: #f1f5f9;
+}
+
+.stream-log-btn.active {
+  background: #3b82f6;
+  color: white;
+  border-color: #3b82f6;
+}
+
+.logs-content {
+  flex: 1;
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 20px;
+  overflow-y: auto;
+}
+
+.logs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.log-entry {
+  display: grid;
+  grid-template-columns: 180px 80px 1fr;
+  gap: 15px;
+  padding: 10px;
+  background: #0f172a;
+  border-radius: 4px;
+  font-size: 13px;
+  font-family: monospace;
+}
+
+.log-time {
+  color: #94a3b8;
+}
+
+.log-level {
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.log-error .log-level {
+  color: #ef4444;
+}
+
+.log-warn .log-level {
+  color: #f59e0b;
+}
+
+.log-info .log-level {
+  color: #3b82f6;
+}
+
+.log-message {
+  color: #f1f5f9;
+}
+
+.empty-state,
+.empty-logs {
+  text-align: center;
+  padding: 60px;
+  color: #94a3b8;
+  font-size: 16px;
+}
+

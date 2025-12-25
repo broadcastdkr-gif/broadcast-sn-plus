@@ -1,0 +1,36 @@
+modules:
+  ome:
+    # Scrape OvenMediaEngine stats JSON and expose Prometheus metrics
+    #
+    # Endpoint:
+    #   http://host.docker.internal:8081/v1/stats/current
+    #
+    # Auth (OME API Basic Auth):
+    #   admin / ome-iptv-2025
+    #
+    metrics:
+      - name: ome_total_connections
+        help: "Total connections (all publishers/providers) reported by OME stats"
+        type: value
+        valuetype: gauge
+        path: '{.response.totalConnections}'
+      - name: ome_total_bytes_in
+        help: "Total bytes received by OME"
+        type: value
+        valuetype: counter
+        path: '{.response.totalBytesIn}'
+      - name: ome_total_bytes_out
+        help: "Total bytes sent by OME"
+        type: value
+        valuetype: counter
+        path: '{.response.totalBytesOut}'
+      - name: ome_avg_throughput_in_bps
+        help: "Average input throughput (bps) reported by OME"
+        type: value
+        valuetype: gauge
+        path: '{.response.avgThroughputIn}'
+      - name: ome_last_throughput_in_bps
+        help: "Last input throughput (bps) reported by OME"
+        type: value
+        valuetype: gauge
+        path: '{.response.lastThroughputIn}'

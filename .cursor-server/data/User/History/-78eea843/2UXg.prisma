@@ -1,0 +1,166 @@
+// Schéma Prisma minimal pour GrilleTV Pro V4
+// Note: Pour une utilisation complète, configurer PostgreSQL et exécuter les migrations
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String   @id @default(cuid())
+  email       String   @unique
+  displayName String?
+  role        Role     @default(VIEWER)
+  passwordHash String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  createdGrids    Grid[]
+  createdPrograms Program[]
+  
+  @@map("users")
+}
+
+model Grid {
+  id         String   @id
+  name       String
+  type       GridType @default(WEEKLY)
+  startDate  DateTime
+  endDate    DateTime
+  status     GridStatus @default(DRAFT)
+  publishedAt DateTime?
+  archivedAt  DateTime?
+  createdBy  String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  
+  creator    User     @relation(fields: [createdBy], references: [id])
+  programs   Program[]
+  
+  @@map("grids")
+}
+
+model Program {
+  id          String   @id
+  gridId      String
+  title       String
+  description String?
+  category    String?
+  startTime   String
+  endTime     String
+  durationMin Int
+  days        Int[]
+  opStatus    OpStatus @default(DRAFT)
+  createdBy   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  grid        Grid     @relation(fields: [gridId], references: [id], onDelete: Cascade)
+  creator     User     @relation(fields: [createdBy], references: [id])
+  
+  @@map("programs")
+}
+
+model Incident {
+  id          String   @id @default(cuid())
+  gridId      String
+  programId   String?
+  title       String
+  description String?
+  severity    String?
+  createdAt   DateTime @default(now())
+  
+  @@map("incidents")
+}
+
+model Deviation {
+  id          String   @id @default(cuid())
+  gridId      String
+  programId   String?
+  type        String?
+  description String?
+  createdAt   DateTime @default(now())
+  
+  @@map("deviations")
+}
+
+model AdLog {
+  id          String   @id @default(cuid())
+  gridId      String
+  programId   String?
+  title       String?
+  durationMin Int?
+  createdAt   DateTime @default(now())
+  
+  @@map("adlogs")
+}
+
+model ShiftLog {
+  id          String   @id @default(cuid())
+  gridId      String
+  content     String?
+  createdAt   DateTime @default(now())
+  
+  @@map("shiftlogs")
+}
+
+model Permission {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  resource    String
+  action      String
+  description String?
+  createdAt   DateTime @default(now())
+  
+  rolePermissions RolePermission[]
+  
+  @@unique([resource, action])
+  @@map("permissions")
+}
+
+model RolePermission {
+  id           String     @id @default(cuid())
+  role         Role
+  permissionId String
+  userId       String?
+  createdAt    DateTime   @default(now())
+  
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  
+  @@unique([role, permissionId, userId])
+  @@map("role_permissions")
+}
+
+enum Role {
+  ADMIN
+  PROGRAMMER
+  PRODUCTION
+  COMMERCIAL
+  DIRECTION
+  VIEWER
+}
+
+enum GridType {
+  WEEKLY
+  DAILY
+  CUSTOM
+}
+
+enum GridStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum OpStatus {
+  DRAFT
+  READY
+  AIRED
+  CANCELLED
+}
+

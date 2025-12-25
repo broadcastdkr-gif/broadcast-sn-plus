@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OvenMediaEngine - API Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            padding: 40px;
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+        .info-box {
+            background: #f8f9fa;
+            border-left: 4px solid #667eea;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 5px;
+        }
+        .endpoint {
+            background: #fff;
+            border: 1px solid #e0e0e0;
+            border-radius: 5px;
+            padding: 15px;
+            margin: 10px 0;
+            font-family: 'Courier New', monospace;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .endpoint-url {
+            color: #667eea;
+            font-weight: bold;
+            flex: 1;
+        }
+        .endpoint-btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-block;
+            margin-left: 10px;
+        }
+        .endpoint-btn:hover {
+            background: #5568d3;
+        }
+        .auth-info {
+            background: #fff3cd;
+            border: 1px solid #ffc107;
+            border-radius: 5px;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .auth-info strong {
+            color: #856404;
+        }
+        .status {
+            display: inline-block;
+            padding: 5px 10px;
+            border-radius: 3px;
+            font-size: 0.9em;
+            font-weight: bold;
+        }
+        .status.online {
+            background: #d4edda;
+            color: #155724;
+        }
+        h2 {
+            color: #333;
+            margin-top: 30px;
+            margin-bottom: 15px;
+            font-size: 1.5em;
+        }
+        .streams-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+        .stream-card {
+            background: #f8f9fa;
+            border: 1px solid #e0e0e0;
+            border-radius: 5px;
+            padding: 15px;
+            text-align: center;
+        }
+        .stream-card h3 {
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎥 OvenMediaEngine API</h1>
+        <p class="subtitle">Serveur de streaming professionnel - Interface API REST</p>
+        
+        <div class="info-box">
+            <strong>🌐 URL du serveur :</strong> http://51.75.204.180:8080<br>
+            <strong>📊 Statut :</strong> <span class="status online">● En ligne</span>
+        </div>
+
+        <div class="auth-info">
+            <strong>🔑 Authentification requise :</strong><br>
+            Username: <code>admin</code><br>
+            Password: <code>ome-live-token-2025</code>
+        </div>
+
+        <h2>📡 Endpoints API Disponibles</h2>
+
+        <div class="endpoint">
+            <span class="endpoint-url">GET /v1/stats/current</span>
+            <a href="/v1/stats/current" class="endpoint-btn" target="_blank">Tester</a>
+        </div>
+        <p style="margin-left: 10px; color: #666; font-size: 0.9em;">Statistiques globales du serveur</p>
+
+        <div class="endpoint">
+            <span class="endpoint-url">GET /v1/vhosts</span>
+            <a href="/v1/vhosts" class="endpoint-btn" target="_blank">Tester</a>
+        </div>
+        <p style="margin-left: 10px; color: #666; font-size: 0.9em;">Liste des VirtualHosts</p>
+
+        <div class="endpoint">
+            <span class="endpoint-url">GET /v1/vhosts/live/apps</span>
+            <a href="/v1/vhosts/live/apps" class="endpoint-btn" target="_blank">Tester</a>
+        </div>
+        <p style="margin-left: 10px; color: #666; font-size: 0.9em;">Liste des 10 applications (stream1 à stream10)</p>
+
+        <div class="endpoint">
+            <span class="endpoint-url">GET /v1/stats/current/vhosts/live</span>
+            <a href="/v1/stats/current/vhosts/live" class="endpoint-btn" target="_blank">Tester</a>
+        </div>
+        <p style="margin-left: 10px; color: #666; font-size: 0.9em;">Statistiques du VirtualHost "live"</p>
+
+        <h2>🎯 Vos 10 Streams Configurés</h2>
+        <div class="streams-grid">
+            <div class="stream-card"><h3>stream1</h3><p>RTMP: 1935<br>SRT: 9000</p></div>
+            <div class="stream-card"><h3>stream2</h3><p>RTMP: 1935<br>SRT: 9000</p></div>
+            <div class="stream-card"><h3>stream3</h3><p>RTMP: 1935<br>SRT: 9000</p></div>
+            <div class="stream-card"><h3>stream4</h3><p>RTMP: 1935<br>SRT: 9000</p></div>
+            <div class="stream-card"><h3>stream5</h3><p>RTMP: 1935<br>SRT: 9000</p></div>
+            <div class="stream-card"><h3>stream6</h3><p>RTMP: 1935<br>SRT: 9000</p></div>
+            <div class="stream-card"><h3>stream7</h3><p>RTMP: 1935<br>SRT: 9000</p></div>
+            <div class="stream-card"><h3>stream8</h3><p>RTMP: 1935<br>SRT: 9000</p></div>
+            <div class="stream-card"><h3>stream9</h3><p>RTMP: 1935<br>SRT: 9000</p></div>
+            <div class="stream-card"><h3>stream10</h3><p>RTMP: 1935<br>SRT: 9000</p></div>
+        </div>
+
+        <h2>💡 Comment utiliser l'API</h2>
+        <div class="info-box">
+            <strong>Option 1 : Navigateur</strong><br>
+            Cliquez sur les boutons "Tester" ci-dessus (authentification requise)<br><br>
+            
+            <strong>Option 2 : curl</strong><br>
+            <code>curl -u "admin:ome-live-token-2025" http://51.75.204.180:8080/v1/stats/current</code><br><br>
+            
+            <strong>Option 3 : Postman / Insomnia</strong><br>
+            Importez les endpoints et configurez l'authentification HTTP Basic
+        </div>
+
+        <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #e0e0e0; text-align: center; color: #666;">
+            <p>📖 Documentation complète : <code>API-ENDPOINTS.md</code></p>
+            <p style="margin-top: 10px;">OvenMediaEngine v2025 - API REST</p>
+        </div>
+    </div>
+
+    <script>
+        // Test de connexion API
+        async function testAPI(endpoint) {
+            const username = 'admin';
+            const password = 'ome-live-token-2025';
+            const credentials = btoa(username + ':' + password);
+            
+            try {
+                const response = await fetch(endpoint, {
+                    headers: {
+                        'Authorization': 'Basic ' + credentials
+                    }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    alert('✅ Succès !\n\n' + JSON.stringify(data, null, 2));
+                } else {
+                    alert('❌ Erreur ' + response.status + ': ' + await response.text());
+                }
+            } catch (error) {
+                alert('❌ Erreur de connexion: ' + error.message);
+            }
+        }
+
+        // Ajouter les event listeners aux boutons
+        document.querySelectorAll('.endpoint-btn').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                e.preventDefault();
+                const endpoint = this.getAttribute('href');
+                testAPI(endpoint);
+            });
+        });
+    </script>
+</body>
+</html>

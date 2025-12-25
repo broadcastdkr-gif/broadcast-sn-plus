@@ -1,0 +1,53 @@
+services:
+  ovenmediaengine:
+    image: airensoft/ovenmediaengine:latest
+    container_name: ome-iptv
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./conf:/opt/ovenmediaengine/bin/origin_conf
+      - ./logs:/var/log/ovenmediaengine
+      - ./record:/opt/ovenmediaengine/record
+      - ./data:/opt/ovenmediaengine/data
+    environment:
+      - TZ=Europe/Paris
+    cap_add:
+      - SYS_NICE
+    ulimits:
+      memlock: -1
+      stack: 67108864
+    shm_size: '2gb'
+    healthcheck:
+      test: ["CMD", "curl", "-f", "-u", "admin:ome-iptv-2025", "http://localhost:8081/v1/stats/current"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  nginx-web:
+    image: nginx:alpine
+    container_name: nginx-web-iptv
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./web:/usr/share/nginx/html:ro
+      - ./nginx/web.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - ovenmediaengine
+
+  nginx-proxy-manager:
+    image: jc21/nginx-proxy-manager:latest
+    container_name: npm-iptv
+    restart: unless-stopped
+    # Important:
+    # - On utilise le mode host pour que NPM puisse proxyfier vers 127.0.0.1:8080 (nginx-web en host)
+    # - Les ports 80/81/443 seront ouverts directement sur le VPS (pas de mappings "ports:")
+    network_mode: host
+    volumes:
+      - ./npm/data:/data
+      - ./npm/letsencrypt:/etc/letsencrypt
+    environment:
+      - TZ=Europe/Paris
+    depends_on:
+      - ovenmediaengine
+      - nginx-web
