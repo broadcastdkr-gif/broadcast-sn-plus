@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react'
 import { Card, Button, Badge, Modal } from './ui'
-import { Calendar, Copy, Archive, Eye, Plus, FileText, Edit, Trash2, MoreVertical } from 'lucide-react'
+import { Calendar, Copy, Archive, Eye, Plus, FileText, Edit, Trash2, MoreVertical, Moon, Loader2 } from 'lucide-react'
 import { cn } from '../lib/utils'
 import apiClient from '../lib/api'
+import { getApiBaseURL } from '../lib/api'
+import { useAuth } from '../hooks/useAuth'
 import toast from 'react-hot-toast'
 
 interface Grid {
@@ -21,23 +23,168 @@ interface GridSelectorProps {
   onCreateGrid?: () => void
 }
 
+interface RamadanTemplate {
+  id: string
+  name: string
+  type: 'WEEK' | 'FRIDAY' | 'WEEKEND' | 'COMMERCIAL' | 'FALLBACK'
+  description: string
+  programsCount: number
+}
+
 const GridSelector: React.FC<GridSelectorProps> = ({ onSelectGrid, onCreateGrid }) => {
+  const { user } = useAuth()
   const [grids, setGrids] = useState<Grid[]>([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState<'all' | 'draft' | 'published' | 'archived'>('all')
   const [editingGrid, setEditingGrid] = useState<Grid | null>(null)
   const [deletingGrid, setDeletingGrid] = useState<Grid | null>(null)
   const [menuOpen, setMenuOpen] = useState<string | null>(null)
+  const [showRamadanTemplates, setShowRamadanTemplates] = useState(false)
+  const [ramadanTemplates, setRamadanTemplates] = useState<RamadanTemplate[]>([])
+  const [creatingFromTemplate, setCreatingFromTemplate] = useState<string | null>(null)
   const [editForm, setEditForm] = useState({
     name: '',
     type: 'weekly' as 'weekly' | 'special' | 'ramadan',
     startDate: '',
     endDate: '',
   })
+  const [templateForm, setTemplateForm] = useState({
+    name: '',
+    startDate: '',
+    endDate: '',
+    templateType: 'WEEK' as 'WEEK' | 'FRIDAY' | 'WEEKEND' | 'COMMERCIAL' | 'FALLBACK',
+    applyToWeek: false,
+    overwriteExisting: false,
+  })
 
   useEffect(() => {
     loadGrids()
-  }, [])
+    if (showRamadanTemplates) {
+      loadRamadanTemplates()
+    }
+  }, [showRamadanTemplates])
+
+  const loadRamadanTemplates = async () => {
+    if (!user) return
+    
+    try {
+      const token = localStorage.getItem('token')
+      if (!token) {
+        throw new Error('Token d\'authentification manquant')
+      }
+      
+      const response = await fetch(`${getApiBaseURL()}/v3/ramadan/templates`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+      })
+
+      if (!response.ok) {
+        throw new Error('Erreur lors du chargement des templates')
+      }
+
+      const data = await response.json()
+      setRamadanTemplates(data)
+    } catch (error: any) {
+      console.error('Erreur chargement templates:', error)
+      toast.error('Erreur lors du chargement des templates')
+    }
+  }
+
+  const handleCreateFromTemplate = async () => {
+    if (!templateForm.name || !templateForm.startDate || !templateForm.endDate) {
+      toast.error('Veuillez remplir tous les champs')
+      return
+    }
+
+    if (!user) {
+      toast.error('Vous devez être connecté')
+      return
+    }
+
+    setCreatingFromTemplate(templateForm.templateType)
+
+    try {
+      const token = localStorage.getItem('token')
+      if (!token) {
+        toast.error('Token d\'authentification manquant')
+        return
+      }
+      
+      // 1. Créer la grille
+      const gridResponse = await fetch(`${getApiBaseURL()}/v3/grids`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          name: templateForm.name,
+          type: 'RAMADAN',
+          startDate: new Date(templateForm.startDate).toISOString(),
+          endDate: new Date(templateForm.endDate).toISOString(),
+          status: 'DRAFT',
+        }),
+      })
+
+      if (!gridResponse.ok) {
+        const error = await gridResponse.json()
+        throw new Error(error.error || 'Erreur lors de la création de la grille')
+      }
+
+      const newGrid = await gridResponse.json()
+
+      // 2. Appliquer le template
+      const templateResponse = await fetch(`${getApiBaseURL()}/v3/ramadan/apply`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          gridId: newGrid.id,
+          templateType: templateForm.templateType,
+          startDate: templateForm.startDate,
+          endDate: templateForm.endDate,
+          overwriteExisting: templateForm.overwriteExisting,
+          applyToWeek: templateForm.applyToWeek,
+        }),
+      })
+
+      if (!templateResponse.ok) {
+        const error = await templateResponse.json()
+        throw new Error(error.error || 'Erreur lors de l\'application du template')
+      }
+
+      const result = await templateResponse.json()
+
+      toast.success(
+        `Grille "${templateForm.name}" créée avec ${result.programsCreated || result.summary?.totalProgramsCreated || 0} programme(s) !`
+      )
+
+      // Réinitialiser le formulaire
+      setTemplateForm({
+        name: '',
+        startDate: '',
+        endDate: '',
+        templateType: 'WEEK',
+        applyToWeek: false,
+        overwriteExisting: false,
+      })
+      setShowRamadanTemplates(false)
+
+      // Recharger les grilles et sélectionner la nouvelle
+      await loadGrids()
+      setTimeout(() => {
+        onSelectGrid(newGrid.id)
+      }, 500)
+    } catch (error: any) {
+      console.error('Erreur création depuis template:', error)
+      toast.error(error.message || 'Erreur lors de la création de la grille')
+    } finally {
+      setCreatingFromTemplate(null)
+    }
+  }
 
   const loadGrids = async () => {
     // Vérifier qu'un token existe avant de charger les grilles
@@ -223,18 +370,30 @@ const GridSelector: React.FC<GridSelectorProps> = ({ onSelectGrid, onCreateGrid 
             Gérez vos grilles hebdomadaires, spéciales et Ramadan
           </p>
         </div>
-        {onCreateGrid && (
+        <div className="flex gap-2 flex-wrap">
+          {onCreateGrid && (
+            <Button 
+              variant="primary" 
+              onClick={onCreateGrid} 
+              leftIcon={<Plus className="w-4 h-4" />}
+              size="sm"
+              className="w-full sm:w-auto"
+            >
+              <span className="hidden sm:inline">Nouvelle Grille</span>
+              <span className="sm:hidden">Nouvelle</span>
+            </Button>
+          )}
           <Button 
-            variant="primary" 
-            onClick={onCreateGrid} 
-            leftIcon={<Plus className="w-4 h-4" />}
+            variant="outline" 
+            onClick={() => setShowRamadanTemplates(true)} 
+            leftIcon={<Moon className="w-4 h-4" />}
             size="sm"
-            className="w-full sm:w-auto"
+            className="w-full sm:w-auto bg-purple-50 hover:bg-purple-100 border-purple-300 text-purple-700"
           >
-            <span className="hidden sm:inline">Nouvelle Grille</span>
-            <span className="sm:hidden">Nouvelle</span>
+            <span className="hidden sm:inline">🌙 Templates</span>
+            <span className="sm:hidden">🌙 Templates</span>
           </Button>
-        )}
+        </div>
       </div>
 
       {/* Filtres */}
@@ -470,6 +629,168 @@ const GridSelector: React.FC<GridSelectorProps> = ({ onSelectGrid, onCreateGrid 
               onClick={handleUpdate}
             >
               Enregistrer
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Modale Templates */}
+      <Modal
+        isOpen={showRamadanTemplates}
+        onClose={() => {
+          setShowRamadanTemplates(false)
+          setTemplateForm({
+            name: '',
+            startDate: '',
+            endDate: '',
+            templateType: 'WEEK',
+            applyToWeek: false,
+            overwriteExisting: false,
+          })
+        }}
+        title="🌙 Créer une grille depuis un template"
+        size="lg"
+      >
+        <div className="space-y-6">
+          {/* Informations de la grille */}
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium mb-2" style={{ color: 'var(--text-primary)' }}>
+                Nom de la grille *
+              </label>
+              <input
+                type="text"
+                value={templateForm.name}
+                onChange={(e) => setTemplateForm({ ...templateForm, name: e.target.value })}
+                className="w-full px-4 py-2 rounded-lg border bg-surface text-primary"
+                placeholder="Ex: Grille Ramadan Semaine 1"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium mb-2" style={{ color: 'var(--text-primary)' }}>
+                  Date de début *
+                </label>
+                <input
+                  type="date"
+                  value={templateForm.startDate}
+                  onChange={(e) => setTemplateForm({ ...templateForm, startDate: e.target.value })}
+                  className="w-full px-4 py-2 rounded-lg border bg-surface text-primary"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-2" style={{ color: 'var(--text-primary)' }}>
+                  Date de fin *
+                </label>
+                <input
+                  type="date"
+                  value={templateForm.endDate}
+                  onChange={(e) => setTemplateForm({ ...templateForm, endDate: e.target.value })}
+                  min={templateForm.startDate}
+                  className="w-full px-4 py-2 rounded-lg border bg-surface text-primary"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Sélection du template */}
+          <div>
+            <label className="block text-sm font-medium mb-3" style={{ color: 'var(--text-primary)' }}>
+              Template à appliquer *
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {ramadanTemplates.map((template) => (
+                <div
+                  key={template.id}
+                  onClick={() => setTemplateForm({ ...templateForm, templateType: template.type })}
+                  className={cn(
+                    "border-2 rounded-lg p-4 cursor-pointer transition-all",
+                    templateForm.templateType === template.type
+                      ? "border-purple-500 bg-purple-50 dark:bg-purple-900/20"
+                      : "border-gray-200 hover:border-purple-300"
+                  )}
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="text-2xl">
+                      {template.type === 'WEEK' && '📅'}
+                      {template.type === 'FRIDAY' && '🕌'}
+                      {template.type === 'WEEKEND' && '🎉'}
+                      {template.type === 'COMMERCIAL' && '💰'}
+                      {template.type === 'FALLBACK' && '⚠️'}
+                    </div>
+                    <div className="flex-1">
+                      <h4 className="font-bold text-sm mb-1">{template.name}</h4>
+                      <p className="text-xs text-gray-600 mb-2">{template.description}</p>
+                      <div className="text-xs text-gray-500">
+                        📺 {template.programsCount} programmes
+                      </div>
+                    </div>
+                    {templateForm.templateType === template.type && (
+                      <div className="text-purple-600">✓</div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Options */}
+          <div className="space-y-3 bg-purple-50 dark:bg-purple-900/10 rounded-lg p-4">
+            {templateForm.templateType === 'WEEK' && (
+              <div className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  id="applyWeek"
+                  checked={templateForm.applyToWeek}
+                  onChange={(e) => setTemplateForm({ ...templateForm, applyToWeek: e.target.checked })}
+                  className="w-4 h-4 text-purple-600"
+                />
+                <label htmlFor="applyWeek" className="text-sm" style={{ color: 'var(--text-primary)' }}>
+                  Appliquer tous les templates de la semaine (Semaine + Vendredi + Week-end)
+                </label>
+              </div>
+            )}
+            <div className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                id="overwrite"
+                checked={templateForm.overwriteExisting}
+                onChange={(e) => setTemplateForm({ ...templateForm, overwriteExisting: e.target.checked })}
+                className="w-4 h-4 text-purple-600"
+              />
+              <label htmlFor="overwrite" className="text-sm" style={{ color: 'var(--text-primary)' }}>
+                Remplacer les programmes existants (si la grille existe déjà)
+              </label>
+            </div>
+          </div>
+
+          {/* Actions */}
+          <div className="flex gap-3 justify-end pt-4 border-t" style={{ borderColor: 'var(--border)' }}>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setShowRamadanTemplates(false)
+                setTemplateForm({
+                  name: '',
+                  startDate: '',
+                  endDate: '',
+                  templateType: 'WEEK',
+                  applyToWeek: false,
+                  overwriteExisting: false,
+                })
+              }}
+            >
+              Annuler
+            </Button>
+            <Button
+              variant="primary"
+              onClick={handleCreateFromTemplate}
+              disabled={!templateForm.name || !templateForm.startDate || !templateForm.endDate || !!creatingFromTemplate}
+              className="bg-purple-600 hover:bg-purple-700"
+              leftIcon={creatingFromTemplate ? <Loader2 className="w-4 h-4 animate-spin" /> : <Moon className="w-4 h-4" />}
+            >
+              {creatingFromTemplate ? 'Création...' : 'Créer la grille'}
             </Button>
           </div>
         </div>

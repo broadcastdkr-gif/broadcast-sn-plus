@@ -3,7 +3,7 @@
  */
 
 import type { Request, Response, NextFunction } from 'express'
-import { AppError } from '../lib/errors'
+import { AppError } from '../lib/errors.js'
 
 /**
  * Middleware de gestion d'erreurs

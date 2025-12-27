@@ -79,20 +79,20 @@ const BroadcastReportView: React.FC<BroadcastReportViewProps> = ({ gridId }) => 
       ])
 
       const grid = gridRes.data
-      const programs = programsRes.data
-      const incidents = incidentsRes.data
-      const deviations = deviationsRes.data
-      const adLogs = adsRes.data
+      const programs = Array.isArray(programsRes.data) ? programsRes.data : []
+      const incidents = Array.isArray(incidentsRes.data) ? incidentsRes.data : []
+      const deviations = Array.isArray(deviationsRes.data) ? deviationsRes.data : []
+      const adLogs = Array.isArray(adsRes.data) ? adsRes.data : []
 
       // Calculer les statistiques
-      const plannedMinutes = programs.reduce((sum: number, p: any) => {
+      const plannedMinutes = (Array.isArray(programs) ? programs : []).reduce((sum: number, p: any) => {
         const start = p.startTime || p.start
         const end = p.endTime || p.end
         const duration = p.durationMin || p.duration || 0
         return sum + duration
       }, 0)
 
-      const airedMinutes = programs
+      const airedMinutes = (Array.isArray(programs) ? programs : [])
         .filter((p: any) => p.opStatus === 'DONE' || p.opStatus === 'ON_AIR')
         .reduce((sum: number, p: any) => {
           const duration = p.durationMin || p.duration || 0

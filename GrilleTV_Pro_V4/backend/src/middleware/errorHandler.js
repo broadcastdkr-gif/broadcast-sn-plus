@@ -1,7 +1,7 @@
 /**
  * Middleware de gestion d'erreurs centralisé
  */
-import { AppError } from '../lib/errors';
+import { AppError } from '../lib/errors.js';
 /**
  * Middleware de gestion d'erreurs
  */

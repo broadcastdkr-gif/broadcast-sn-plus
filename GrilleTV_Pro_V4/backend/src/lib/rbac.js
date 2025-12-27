@@ -4,7 +4,7 @@
  * Système de permissions basé sur le modèle Role/Permission/RolePermission
  * Permet des permissions fines par ressource et action
  */
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, Role } from '@prisma/client';
 import prisma from './prisma.js';
 // ============================================
 // PERMISSIONS PAR DÉFAUT PAR RÔLE

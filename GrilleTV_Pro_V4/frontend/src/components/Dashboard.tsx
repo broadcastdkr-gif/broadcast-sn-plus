@@ -73,14 +73,14 @@ const Dashboard: React.FC<DashboardProps> = ({ programs, conflicts, freeInfo }) 
   }
 
   return (
-    <div className="space-y-6 animate-fade-in">
+    <div className="space-y-6 animate-fade-in" style={{ color: 'var(--card-text)' }}>
       {/* Cartes statistiques principales */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card variant="elevated" className="p-6">
+        <Card variant="elevated" className="p-6" style={{ color: 'var(--card-text)' }}>
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Total Programmes</p>
-              <p className="text-3xl font-bold text-slate-900 dark:text-slate-50">{totalPrograms}</p>
+              <p className="text-sm font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>Total Programmes</p>
+              <p className="text-3xl font-bold" style={{ color: 'var(--text-primary)' }}>{totalPrograms}</p>
             </div>
             <div className="p-3 bg-amber-100 dark:bg-amber-900/30 rounded-xl">
               <Calendar className="w-6 h-6 text-amber-600 dark:text-amber-400" />
@@ -88,11 +88,11 @@ const Dashboard: React.FC<DashboardProps> = ({ programs, conflicts, freeInfo }) 
           </div>
         </Card>
 
-        <Card variant="elevated" className="p-6">
+        <Card variant="elevated" className="p-6" style={{ color: 'var(--card-text)' }}>
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Temps Programmé</p>
-              <p className="text-3xl font-bold text-slate-900 dark:text-slate-50">
+              <p className="text-sm font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>Temps Programmé</p>
+              <p className="text-3xl font-bold" style={{ color: 'var(--text-primary)' }}>
                 {formatDuration(totalScheduledMinutes)}
               </p>
             </div>
@@ -102,11 +102,11 @@ const Dashboard: React.FC<DashboardProps> = ({ programs, conflicts, freeInfo }) 
           </div>
         </Card>
 
-        <Card variant="elevated" className="p-6">
+        <Card variant="elevated" className="p-6" style={{ color: 'var(--card-text)' }}>
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Taux d'Occupation</p>
-              <p className="text-3xl font-bold text-slate-900 dark:text-slate-50">
+              <p className="text-sm font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>Taux d'Occupation</p>
+              <p className="text-3xl font-bold" style={{ color: 'var(--text-primary)' }}>
                 {occupancyRate.toFixed(1)}%
               </p>
             </div>
@@ -128,17 +128,18 @@ const Dashboard: React.FC<DashboardProps> = ({ programs, conflicts, freeInfo }) 
             'p-6',
             conflictCount > 0 && 'ring-2 ring-red-500/20 bg-red-50/50 dark:bg-red-950/20'
           )}
+          style={{ color: 'var(--card-text)' }}
         >
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Conflits</p>
+              <p className="text-sm font-semibold mb-1" style={{ color: 'var(--text-secondary)' }}>Conflits</p>
               <p
-                className={cn(
-                  'text-3xl font-bold',
-                  conflictCount > 0
-                    ? 'text-red-700 dark:text-red-400'
-                    : 'text-slate-900 dark:text-slate-50'
-                )}
+                className="text-3xl font-bold"
+                style={{ 
+                  color: conflictCount > 0 
+                    ? '#dc2626' 
+                    : 'var(--text-primary)' 
+                }}
               >
                 {conflictCount}
               </p>
@@ -167,10 +168,10 @@ const Dashboard: React.FC<DashboardProps> = ({ programs, conflicts, freeInfo }) 
       {/* Graphiques et détails */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Top catégories */}
-        <Card variant="elevated" className="p-6">
+        <Card variant="elevated" className="p-6" style={{ color: 'var(--card-text)' }}>
           <div className="flex items-center gap-2 mb-4">
-            <BarChart3 className="w-5 h-5 text-slate-600 dark:text-slate-400" />
-            <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <BarChart3 className="w-5 h-5" style={{ color: 'var(--text-secondary)' }} />
+            <h3 className="text-lg font-semibold" style={{ color: 'var(--text-primary)' }}>
               Top Catégories
             </h3>
           </div>
@@ -181,10 +182,10 @@ const Dashboard: React.FC<DashboardProps> = ({ programs, conflicts, freeInfo }) 
                 return (
                   <div key={category} className="space-y-1">
                     <div className="flex items-center justify-between text-sm">
-                      <span className="font-medium text-slate-700 dark:text-slate-300">
+                      <span className="font-medium" style={{ color: 'var(--text-secondary)' }}>
                         {category}
                       </span>
-                      <span className="text-slate-600 dark:text-slate-400">
+                      <span style={{ color: 'var(--text-secondary)' }}>
                         {count} ({percentage.toFixed(1)}%)
                       </span>
                     </div>
@@ -198,16 +199,16 @@ const Dashboard: React.FC<DashboardProps> = ({ programs, conflicts, freeInfo }) 
                 )
               })
             ) : (
-              <p className="text-sm text-slate-500 dark:text-slate-400">Aucune catégorie</p>
+              <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Aucune catégorie</p>
             )}
           </div>
         </Card>
 
         {/* Répartition par type */}
-        <Card variant="elevated" className="p-6">
+        <Card variant="elevated" className="p-6" style={{ color: 'var(--card-text)' }}>
           <div className="flex items-center gap-2 mb-4">
-            <BarChart3 className="w-5 h-5 text-slate-600 dark:text-slate-400" />
-            <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            <BarChart3 className="w-5 h-5" style={{ color: 'var(--text-secondary)' }} />
+            <h3 className="text-lg font-semibold" style={{ color: 'var(--text-primary)' }}>
               Types de Diffusion
             </h3>
           </div>
@@ -219,8 +220,9 @@ const Dashboard: React.FC<DashboardProps> = ({ programs, conflicts, freeInfo }) 
                   <div
                     key={type}
                     className="flex items-center justify-between p-2 rounded-lg bg-slate-50 dark:bg-slate-800/50"
+                    style={{ backgroundColor: 'var(--surface)' }}
                   >
-                    <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                    <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>
                       {type}
                     </span>
                     <Badge variant="info" size="sm">
@@ -229,15 +231,15 @@ const Dashboard: React.FC<DashboardProps> = ({ programs, conflicts, freeInfo }) 
                   </div>
                 ))
             ) : (
-              <p className="text-sm text-slate-500 dark:text-slate-400">Aucun type</p>
+              <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Aucun type</p>
             )}
           </div>
         </Card>
       </div>
 
       {/* Répartition par jour */}
-      <Card variant="elevated" className="p-6">
-        <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100 mb-4">
+      <Card variant="elevated" className="p-6" style={{ color: 'var(--card-text)' }}>
+        <h3 className="text-lg font-semibold mb-4" style={{ color: 'var(--text-primary)' }}>
           Répartition par Jour
         </h3>
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
@@ -247,10 +249,14 @@ const Dashboard: React.FC<DashboardProps> = ({ programs, conflicts, freeInfo }) 
               return (
                 <div
                   key={day}
-                  className="p-4 rounded-xl bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-800 dark:to-slate-900 border border-slate-200 dark:border-slate-700"
+                  className="p-4 rounded-xl border"
+                  style={{ 
+                    backgroundColor: 'var(--surface)',
+                    borderColor: 'var(--card-border)'
+                  }}
                 >
-                  <p className="text-xs text-slate-600 dark:text-slate-400 mb-1">{day}</p>
-                  <p className="text-2xl font-bold text-slate-900 dark:text-slate-100">{count}</p>
+                  <p className="text-xs mb-1" style={{ color: 'var(--text-secondary)' }}>{day}</p>
+                  <p className="text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>{count}</p>
                 </div>
               )
             }

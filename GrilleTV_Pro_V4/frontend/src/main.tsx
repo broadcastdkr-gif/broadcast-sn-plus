@@ -6,6 +6,10 @@ import AppModernV3 from './components/AppModernV3'
 // Ou utiliser l'ancienne App : import App from './legacy/App'
 import './styles.css'
 import './styles-responsive.css'
+import './styles/mobile-broadcast.css'
+
+// Marquer le body comme chargé pour éviter le FOUC
+document.body.classList.add('loaded')
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

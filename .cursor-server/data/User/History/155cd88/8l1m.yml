@@ -1,0 +1,102 @@
+name: Release V1.0.0
+
+on:
+  push:
+    tags:
+      - 'v1.*'
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+
+      # Frontend
+      - name: Install Frontend Dependencies
+        run: |
+          cd frontend
+          npm ci
+
+      - name: Build Frontend
+        run: |
+          cd frontend
+          npm run build
+
+      - name: Check Bundle Size
+        run: |
+          cd frontend/dist/assets
+          BUNDLE_SIZE=$(gzip -c index-*.js | wc -c)
+          BUNDLE_SIZE_KB=$((BUNDLE_SIZE / 1024))
+          echo "Bundle size (gzip): ${BUNDLE_SIZE_KB} KB"
+          if [ $BUNDLE_SIZE_KB -gt 400 ]; then
+            echo "⚠️ Bundle size exceeds 400 KB"
+            exit 1
+          fi
+
+      - name: Run Frontend Tests
+        run: |
+          cd frontend
+          npm test -- --run
+
+      - name: Frontend Test Coverage
+        run: |
+          cd frontend
+          npm run test:coverage
+        continue-on-error: true
+
+      # Backend
+      - name: Install Backend Dependencies
+        run: |
+          cd backend
+          npm ci
+
+      - name: Setup PostgreSQL
+        uses: ankane/setup-postgres@v1
+        with:
+          postgresql-version: '14'
+
+      - name: Run Prisma Migrations
+        run: |
+          cd backend
+          npx prisma migrate deploy
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test
+
+      - name: Build Backend
+        run: |
+          cd backend
+          npm run build
+
+      - name: Generate Prisma Client
+        run: |
+          cd backend
+          npx prisma generate
+
+  create-release:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    if: github.ref_type == 'tag'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Create Release
+        uses: actions/create-release@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ github.ref }}
+          release_name: V1.0.0 - Produit Industriel
+          body_path: RELEASE_NOTES.md
+          draft: false
+          prerelease: false
+

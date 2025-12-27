@@ -15,6 +15,35 @@ const APP_NAME = "GrilleTV Pro";
 const APP_BRAND = "Broadcast SN+";
 
 /**
+ * Extrait les flags Ramadan depuis la description
+ */
+function extractRamadanFlags(description) {
+  if (!description || typeof description !== 'string') return null;
+  const match = description.match(/\[RAMADAN_FLAGS\](.*?)\[\/RAMADAN_FLAGS\]/s);
+  if (!match) return null;
+  try {
+    return JSON.parse(match[1]);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Vérifie si un programme est Ramadan
+ */
+function isRamadanProgram(program) {
+  const flags = extractRamadanFlags(program.description);
+  return flags?.isRamadan === true;
+}
+
+/**
+ * Vérifie si une grille contient des programmes Ramadan
+ */
+function hasRamadanPrograms(programs) {
+  return programs.some(p => isRamadanProgram(p));
+}
+
+/**
  * 🧩 Étend les programmes sur les jours concernés
  */
 function expandPrograms(programs = []) {
@@ -25,6 +54,7 @@ function expandPrograms(programs = []) {
       Number.isFinite(program.duration) && program.duration > 0
         ? program.duration
         : 0;
+    const ramadanFlags = extractRamadanFlags(program.description);
     for (const day of days.length ? days : ["—"]) {
       rows.push({
         day,
@@ -34,6 +64,11 @@ function expandPrograms(programs = []) {
         category: program.category || "Autre",
         type: program.typeDiffusion || "Autre",
         duration,
+        ramadanFlags,
+        isRamadan: ramadanFlags?.isRamadan === true,
+        isCritical: ramadanFlags?.isCritical === true,
+        isEvent: ramadanFlags?.isEvent === true,
+        isCommercial: ramadanFlags?.isCommercial === true,
       });
     }
   }
@@ -48,7 +83,7 @@ function expandPrograms(programs = []) {
 /**
  * Génère le footer standardisé pour tous les PDFs
  */
-function addStandardFooter(doc, exportMode = "STANDARD") {
+function addStandardFooter(doc, exportMode = "STANDARD", metadata = {}) {
   const footerY = doc.internal.pageSize.height - 20;
   doc.setDrawColor(220, 220, 220);
   doc.line(40, footerY - 5, doc.internal.pageSize.width - 40, footerY - 5);
@@ -64,7 +99,23 @@ function addStandardFooter(doc, exportMode = "STANDARD") {
     minute: "2-digit",
   });
   
-  const footerText = `${APP_NAME} ${APP_VERSION} | ${APP_BRAND} | Export ${exportDate} ${exportTime} | Mode: ${exportMode}`;
+  // Construire le footer avec métadonnées optionnelles
+  let footerText = `${APP_NAME} ${APP_VERSION} | ${APP_BRAND} | Export ${exportDate} ${exportTime} | Mode: ${exportMode}`;
+  
+  if (metadata.gridVersion) {
+    footerText += ` | Version: ${metadata.gridVersion}`;
+  }
+  if (metadata.validatedAt) {
+    const validatedDate = new Date(metadata.validatedAt).toLocaleDateString("fr-FR", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    });
+    footerText += ` | Validé le: ${validatedDate}`;
+  }
+  if (metadata.validatedBy) {
+    footerText += ` | Par: ${metadata.validatedBy}`;
+  }
   
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
@@ -101,22 +152,31 @@ function addWatermark(doc, text, opacity = 0.1) {
  * 
  * @param programs Liste des programmes
  * @param exportMode Mode d'export : "STANDARD" | "REGIE" | "DIRECTION"
+ * @param metadata Métadonnées optionnelles : { gridVersion, validatedAt, validatedBy, gridStatus }
  */
-export async function exportWeekToPdf(programs = [], exportMode = "STANDARD") {
-  const [{ default: jsPDF }, autoTableModule] = await Promise.all([
-    import("jspdf"),
-    import("jspdf-autotable"),
-  ]);
-  const autoTable = autoTableModule.default || autoTableModule;
-  const doc = new jsPDF({
+export async function exportWeekToPdf(programs = [], exportMode = "STANDARD", metadata = {}) {
+  let jsPDF, autoTableModule
+  try {
+    [jsPDF, autoTableModule] = await Promise.all([
+      import("jspdf"),
+      import("jspdf-autotable"),
+    ])
+  } catch (error) {
+    console.error('Erreur chargement jsPDF:', error)
+    throw new Error('Impossible de charger le module jsPDF. Vérifiez votre connexion internet.')
+  }
+  const jsPDFConstructor = jsPDF.default || jsPDF
+  const autoTable = autoTableModule.default || autoTableModule
+  const doc = new jsPDFConstructor({
     orientation: "landscape",
     unit: "pt",
   });
 
   // === HEADER ===
-  // DESIGN: Bandeau sobre, pas trop haut
+  // DESIGN: Bandeau sobre, pas trop haut (agrandi pour métadonnées)
+  const headerHeight = metadata.gridVersion || metadata.validatedBy ? 70 : 50;
   doc.setFillColor(245, 245, 245); // gris très clair
-  doc.rect(0, 0, doc.internal.pageSize.width, 50, "F");
+  doc.rect(0, 0, doc.internal.pageSize.width, headerHeight, "F");
   
   // DESIGN: Titre clair, hiérarchie visuelle forte
   doc.setFont("helvetica", "bold");
@@ -124,7 +184,7 @@ export async function exportWeekToPdf(programs = [], exportMode = "STANDARD") {
   doc.setTextColor(20, 20, 20);
   doc.text("Grille des Programmes — Broadcast SN+", 40, 32);
 
-  // DESIGN: Sous-titre discret
+  // DESIGN: Sous-titre avec métadonnées
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10);
   doc.setTextColor(100, 100, 100);
@@ -134,13 +194,74 @@ export async function exportWeekToPdf(programs = [], exportMode = "STANDARD") {
     month: "long",
     day: "numeric",
   });
-  doc.text(`Semaine — Exporté le ${exportDate}`, 40, 48);
+  let subtitleY = 48;
+  doc.text(`Semaine — Exporté le ${exportDate}`, 40, subtitleY);
+  
+  // Métadonnées enrichies (si disponibles)
+  if (metadata.gridVersion || metadata.validatedBy || metadata.validatedAt) {
+    subtitleY += 12;
+    doc.setFontSize(9);
+    doc.setTextColor(80, 80, 80);
+    
+    const metaParts = [];
+    if (metadata.gridVersion) {
+      metaParts.push(`Version: ${metadata.gridVersion}`);
+    }
+    if (metadata.validatedAt) {
+      const validatedDate = new Date(metadata.validatedAt).toLocaleDateString("fr-FR", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      });
+      metaParts.push(`Validé le: ${validatedDate}`);
+    }
+    if (metadata.validatedBy) {
+      metaParts.push(`Responsable: ${metadata.validatedBy}`);
+    }
+    if (metadata.gridStatus) {
+      const statusLabels = {
+        'DRAFT': 'Brouillon',
+        'PUBLISHED': 'Publiée',
+        'ARCHIVED': 'Archivée'
+      };
+      metaParts.push(`Statut: ${statusLabels[metadata.gridStatus] || metadata.gridStatus}`);
+    }
+    
+    if (metaParts.length > 0) {
+      doc.text(metaParts.join(" | "), 40, subtitleY);
+    }
+  }
+  
+  // Distinction visuelle pour les modes RÉGIE et DIRECTION
+  if (exportMode === "REGIE") {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.setTextColor(220, 38, 38); // red-600
+    doc.text("⚠️ MODE RÉGIE — NE PAS DIFFUSER", doc.internal.pageSize.width - 200, 32);
+  } else if (exportMode === "DIRECTION") {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.setTextColor(59, 130, 246); // blue-600
+    doc.text("📊 MODE DIRECTION — DOCUMENT INTERNE", doc.internal.pageSize.width - 250, 32);
+  }
 
   // === TABLEAU ===
   const rows = expandPrograms(programs);
   const body = rows.map((row) => {
     const typeColor = deriveTypeColor(row.type);
     const catColor = deriveCategoryColor(row.category);
+
+    // Enrichir le titre avec badges Ramadan
+    let title = row.title;
+    if (row.isRamadan) {
+      const badges = [];
+      if (row.isCritical) badges.push('🔴');
+      if (row.isEvent) badges.push('⭐');
+      if (row.isCommercial) badges.push('💰');
+      if (badges.length > 0) {
+        title = `${badges.join(' ')} ${title}`;
+      }
+    }
 
     // DESIGN: Horaire en gras léger pour lisibilité
     return [
@@ -149,7 +270,14 @@ export async function exportWeekToPdf(programs = [], exportMode = "STANDARD") {
         content: `${row.start} – ${row.end}`,
         styles: { fontStyle: "bold", fontSize: 9 },
       },
-      row.title, // DESIGN: Titre = élément principal visuel
+      {
+        content: title,
+        styles: {
+          fontStyle: row.isCritical ? "bold" : "normal",
+          textColor: row.isCritical ? [220, 38, 38] : [40, 40, 40],
+          fontSize: 9,
+        },
+      },
       {
         content: row.category,
         styles: { 
@@ -171,7 +299,7 @@ export async function exportWeekToPdf(programs = [], exportMode = "STANDARD") {
   autoTable(doc, {
     head: [["Jour", "Horaire", "Programme", "Catégorie", "Type", "Durée"]],
     body,
-    startY: 65,
+    startY: metadata.gridVersion || metadata.validatedBy ? 80 : 65,
     styles: {
       // DESIGN: Typographie claire, tailles recommandées
       fontSize: 9,
@@ -192,7 +320,7 @@ export async function exportWeekToPdf(programs = [], exportMode = "STANDARD") {
     },
     // DESIGN: Lignes alternées gris très clair
     alternateRowStyles: { fillColor: [250, 250, 250] },
-    margin: { top: 60, bottom: 60 },
+    margin: { top: metadata.gridVersion || metadata.validatedBy ? 80 : 60, bottom: 60 },
     // DESIGN: Colonnes bien alignées, largeurs optimisées
     columnStyles: {
       0: { cellWidth: 80 }, // Jour
@@ -263,12 +391,11 @@ export async function exportWeekToPdf(programs = [], exportMode = "STANDARD") {
   // === WATERMARK ===
   if (exportMode === "REGIE") {
     addWatermark(doc, "NE PAS DIFFUSER", 0.15);
-  } else if (exportMode === "DIRECTION") {
-    addWatermark(doc, "DOCUMENT INTERNE", 0.1);
   }
+  // Mode DIRECTION : pas de watermark (filigrane retiré)
 
   // === FOOTER ===
-  addStandardFooter(doc, exportMode);
+  addStandardFooter(doc, exportMode, metadata);
 
   // === SAVE ===
   const modeSuffix = exportMode !== "STANDARD" ? `-${exportMode.toLowerCase()}` : "";
@@ -282,22 +409,31 @@ export async function exportWeekToPdf(programs = [], exportMode = "STANDARD") {
  * @param programs Liste des programmes
  * @param day Jour de la semaine
  * @param exportMode Mode d'export : "STANDARD" | "REGIE" | "DIRECTION"
+ * @param metadata Métadonnées optionnelles : { gridVersion, validatedAt, validatedBy, gridStatus }
  */
-export async function exportDayToPdf(programs = [], day = "Lundi", exportMode = "STANDARD") {
-  const [{ default: jsPDF }, autoTableModule] = await Promise.all([
-    import("jspdf"),
-    import("jspdf-autotable"),
-  ]);
-  const autoTable = autoTableModule.default || autoTableModule;
-  const doc = new jsPDF({
+export async function exportDayToPdf(programs = [], day = "Lundi", exportMode = "STANDARD", metadata = {}) {
+  let jsPDF, autoTableModule
+  try {
+    [jsPDF, autoTableModule] = await Promise.all([
+      import("jspdf"),
+      import("jspdf-autotable"),
+    ])
+  } catch (error) {
+    console.error('Erreur chargement jsPDF:', error)
+    throw new Error('Impossible de charger le module jsPDF. Vérifiez votre connexion internet.')
+  }
+  const jsPDFConstructor = jsPDF.default || jsPDF
+  const autoTable = autoTableModule.default || autoTableModule
+  const doc = new jsPDFConstructor({
     orientation: "portrait",
     unit: "pt",
   });
 
   // === HEADER ===
-  // DESIGN: Bandeau sobre, pas trop haut
+  // DESIGN: Bandeau sobre, pas trop haut (agrandi pour métadonnées)
+  const headerHeight = metadata.gridVersion || metadata.validatedBy ? 70 : 50;
   doc.setFillColor(245, 245, 245); // gris très clair
-  doc.rect(0, 0, doc.internal.pageSize.width, 50, "F");
+  doc.rect(0, 0, doc.internal.pageSize.width, headerHeight, "F");
   
   // DESIGN: Titre clair, hiérarchie visuelle forte
   doc.setFont("helvetica", "bold");
@@ -305,7 +441,7 @@ export async function exportDayToPdf(programs = [], day = "Lundi", exportMode = 
   doc.setTextColor(20, 20, 20);
   doc.text("Grille des Programmes — Broadcast SN+", 40, 32);
 
-  // DESIGN: Sous-titre discret avec jour et date
+  // DESIGN: Sous-titre avec métadonnées
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10);
   doc.setTextColor(100, 100, 100);
@@ -314,7 +450,56 @@ export async function exportDayToPdf(programs = [], day = "Lundi", exportMode = 
     month: "long",
     day: "numeric",
   });
-  doc.text(`${day} — Exporté le ${exportDate}`, 40, 48);
+  let subtitleY = 48;
+  doc.text(`${day} — Exporté le ${exportDate}`, 40, subtitleY);
+  
+  // Métadonnées enrichies (si disponibles)
+  if (metadata.gridVersion || metadata.validatedBy || metadata.validatedAt) {
+    subtitleY += 12;
+    doc.setFontSize(9);
+    doc.setTextColor(80, 80, 80);
+    
+    const metaParts = [];
+    if (metadata.gridVersion) {
+      metaParts.push(`Version: ${metadata.gridVersion}`);
+    }
+    if (metadata.validatedAt) {
+      const validatedDate = new Date(metadata.validatedAt).toLocaleDateString("fr-FR", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      });
+      metaParts.push(`Validé le: ${validatedDate}`);
+    }
+    if (metadata.validatedBy) {
+      metaParts.push(`Responsable: ${metadata.validatedBy}`);
+    }
+    if (metadata.gridStatus) {
+      const statusLabels = {
+        'DRAFT': 'Brouillon',
+        'PUBLISHED': 'Publiée',
+        'ARCHIVED': 'Archivée'
+      };
+      metaParts.push(`Statut: ${statusLabels[metadata.gridStatus] || metadata.gridStatus}`);
+    }
+    
+    if (metaParts.length > 0) {
+      doc.text(metaParts.join(" | "), 40, subtitleY);
+    }
+  }
+  
+  // Distinction visuelle pour les modes RÉGIE et DIRECTION
+  if (exportMode === "REGIE") {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.setTextColor(220, 38, 38); // red-600
+    doc.text("⚠️ MODE RÉGIE — NE PAS DIFFUSER", doc.internal.pageSize.width - 200, 32);
+  } else if (exportMode === "DIRECTION") {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.setTextColor(59, 130, 246); // blue-600
+    doc.text("📊 MODE DIRECTION — DOCUMENT INTERNE", doc.internal.pageSize.width - 250, 32);
+  }
 
   // === FILTRER LES PROGRAMMES DU JOUR ===
   const dayPrograms = programs.filter((p) => {
@@ -386,6 +571,10 @@ export async function exportDayToPdf(programs = [], day = "Lundi", exportMode = 
       ON_AIR: [239, 68, 68], // red
       DONE: [107, 114, 128], // gray
       CANCELED: [220, 38, 38], // red dark
+      DELAYED: [245, 158, 11], // amber-500
+      OVERRUN: [239, 68, 68], // red-500
+      SKIPPED: [107, 114, 128], // gray-500
+      MANUAL_OVERRIDE: [139, 92, 246], // violet-500
     };
 
     const statusLabels = {
@@ -396,6 +585,10 @@ export async function exportDayToPdf(programs = [], day = "Lundi", exportMode = 
       ON_AIR: "ON AIR",
       DONE: "Terminé",
       CANCELED: "Annulé",
+      DELAYED: "En retard",
+      OVERRUN: "Dépassement",
+      SKIPPED: "Sauté",
+      MANUAL_OVERRIDE: "Override",
     };
 
     const statusColor = statusColors[row.opStatus] || [148, 163, 184];
@@ -436,7 +629,7 @@ export async function exportDayToPdf(programs = [], day = "Lundi", exportMode = 
   autoTable(doc, {
     head: [["Horaire", "Programme", "Catégorie", "Type", "Durée", "Statut"]],
     body,
-    startY: 65,
+    startY: metadata.gridVersion || metadata.validatedBy ? 80 : 65,
     styles: {
       // DESIGN: Typographie claire, tailles recommandées
       fontSize: 9,
@@ -457,7 +650,7 @@ export async function exportDayToPdf(programs = [], day = "Lundi", exportMode = 
     },
     // DESIGN: Lignes alternées gris très clair
     alternateRowStyles: { fillColor: [250, 250, 250] },
-    margin: { top: 60, bottom: 60 },
+    margin: { top: metadata.gridVersion || metadata.validatedBy ? 80 : 60, bottom: 60 },
     // DESIGN: Colonnes bien alignées, largeurs optimisées
     columnStyles: {
       0: { cellWidth: 90, halign: "center" }, // Horaire
@@ -487,9 +680,10 @@ export async function exportDayToPdf(programs = [], day = "Lundi", exportMode = 
   // Mode REGIE : pas de statistiques (focus sur horaire + titre uniquement)
   // Mode DIRECTION : statistiques complètes
   // Mode STANDARD : statistiques basiques
+  // Initialiser statsY avec la position après le tableau (toujours nécessaire pour la légende)
+  let statsY = (doc.lastAutoTable && doc.lastAutoTable.finalY) ? doc.lastAutoTable.finalY + 20 : 100;
+  
   if (exportMode !== "REGIE") {
-    let statsY = doc.lastAutoTable.finalY + 20;
-    
     // Vérifier si on a besoin d'une nouvelle page
     if (statsY > doc.internal.pageSize.height - 100) {
       doc.addPage();
@@ -573,12 +767,11 @@ export async function exportDayToPdf(programs = [], day = "Lundi", exportMode = 
   // === WATERMARK ===
   if (exportMode === "REGIE") {
     addWatermark(doc, "NE PAS DIFFUSER", 0.15);
-  } else if (exportMode === "DIRECTION") {
-    addWatermark(doc, "DOCUMENT INTERNE", 0.1);
   }
+  // Mode DIRECTION : pas de watermark (filigrane retiré)
 
   // === FOOTER ===
-  addStandardFooter(doc, exportMode);
+  addStandardFooter(doc, exportMode, metadata);
 
   // === SAVE ===
   const dateStr = new Date().toISOString().slice(0, 10);

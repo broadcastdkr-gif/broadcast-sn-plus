@@ -175,8 +175,8 @@
   --status-production-text: #d97706;
   --status-ready-bg: rgba(34, 197, 94, 0.1);
   --status-ready-text: #16a34a;
-  --status-onair-bg: rgba(239, 68, 68, 0.1);
-  --status-onair-text: #dc2626;
+  --status-onair-bg: rgba(225, 6, 0, 0.15); /* Utiliser --onair-red */
+  --status-onair-text: #E10600; /* Utiliser --onair-red */
   --status-done-bg: rgba(16, 185, 129, 0.1);
   --status-done-text: #059669;
   --status-canceled-bg: rgba(100, 116, 139, 0.1);
@@ -193,6 +193,27 @@
   --slate-700: #334155;
   --slate-800: #1e293b;
   --slate-900: #0f172a;
+  
+  /* ===================================
+     🎚️ PALETTE BROADCAST PREMIUM
+     =================================== */
+  /* Fonds broadcast */
+  --bg-main: #0B1220;
+  --bg-surface: #111A2E;
+  --bg-elevated: #16213A;
+  
+  /* Texte broadcast */
+  --text-primary-broadcast: #FFFFFF;
+  --text-secondary-broadcast: #B0B7C3;
+  --text-muted-broadcast: #7A8599;
+  
+  /* Lignes / grilles */
+  --border-subtle: #1F2A44;
+  
+  /* États broadcast */
+  --onair-red: #E10600;      /* STRICTEMENT ON AIR */
+  --warning-orange: #FF9F1C; /* T-2 min */
+  --success-green: #2ECC71;
 }
 
 .dark:root {
@@ -245,12 +266,33 @@
   --status-production-text: #fbbf24;
   --status-ready-bg: rgba(34, 197, 94, 0.2);
   --status-ready-text: #4ade80;
-  --status-onair-bg: rgba(239, 68, 68, 0.2);
-  --status-onair-text: #f87171;
+  --status-onair-bg: rgba(225, 6, 0, 0.2); /* Utiliser --onair-red */
+  --status-onair-text: #E10600; /* Utiliser --onair-red */
   --status-done-bg: rgba(16, 185, 129, 0.2);
   --status-done-text: #34d399;
   --status-canceled-bg: rgba(100, 116, 139, 0.15);
   --status-canceled-text: #94a3b8;
+  
+  /* ===================================
+     🎚️ PALETTE BROADCAST PREMIUM (Dark)
+     =================================== */
+  /* Fonds broadcast */
+  --bg-main: #0B1220;
+  --bg-surface: #111A2E;
+  --bg-elevated: #16213A;
+  
+  /* Texte broadcast */
+  --text-primary-broadcast: #FFFFFF;
+  --text-secondary-broadcast: #B0B7C3;
+  --text-muted-broadcast: #7A8599;
+  
+  /* Lignes / grilles */
+  --border-subtle: #1F2A44;
+  
+  /* États broadcast */
+  --onair-red: #E10600;      /* STRICTEMENT ON AIR */
+  --warning-orange: #FF9F1C; /* T-2 min */
+  --success-green: #2ECC71;
   
   /* Slate cohérents pour dark */
   --slate-50: #0f172a;
@@ -446,12 +488,14 @@ body {
   border: 1px solid var(--grid-hour-border);
   border-radius: 16px;
   color: var(--muted);
+  font-family: 'JetBrains Mono', 'Roboto Mono', 'Courier New', monospace; /* Broadcast monospace */
   font-size: 0.8rem;
   font-weight: 700;
   text-align: right;
   padding: 18px 16px 18px 12px;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em; /* Augmenté pour monospace */
   text-transform: uppercase;
+  font-variant-numeric: tabular-nums; /* Alignement vertical strict */
   position: sticky;
   left: 0;
   z-index: 20;
@@ -466,9 +510,9 @@ body {
 }
 .cell:hover {
   background: var(--grid-card-hover);
-  border-color: rgba(242, 183, 5, 0.26);
-  box-shadow: 0 16px 34px -26px rgba(15, 23, 42, 0.65), 0 0 0 1px rgba(242, 183, 5, 0.08);
-  transform: translateY(-4px);
+  border-color: var(--accent);
+  box-shadow: 0 16px 34px -26px rgba(15, 23, 42, 0.65), 0 0 0 2px rgba(242, 183, 5, 0.2);
+  transform: translateY(-2px); /* Moins prononcé pour style broadcast */
 }
 
 /* Programme Cards */
@@ -489,8 +533,15 @@ body {
   backdrop-filter: saturate(150%) blur(6px);
 }
 .program:hover {
-  transform: translateY(-6px) scale(1.01);
-  box-shadow: 0 24px 48px -24px rgba(2, 6, 23, 0.6), 0 0 0 1px rgba(242, 183, 5, 0.12);
+  transform: translateY(-4px) scale(1.01);
+  box-shadow: 0 24px 48px -24px rgba(2, 6, 23, 0.6), 0 0 0 2px var(--accent);
+  border-color: var(--accent);
+}
+
+/* Hover désactivé pour ON AIR */
+.program.program-onair:hover {
+  transform: none;
+  box-shadow: 0 0 40px rgba(225, 6, 0, 0.9) !important;
 }
 .program:focus-visible {
   outline: 3px solid rgba(242, 183, 5, 0.4);
@@ -500,6 +551,8 @@ body {
   font-weight: 700;
   color: var(--program-accent);
   font-size: 1rem;
+  text-transform: uppercase; /* Broadcast style */
+  letter-spacing: 0.02em;
 }
 .program .chip {
   @apply border-none bg-black/10 text-[var(--card-text)];
@@ -606,15 +659,124 @@ body {
    🌒 DARK MODE REFINEMENTS
    =================================== */
 .dark body {
-  background: linear-gradient(135deg, #0a1628 0%, #0f1e35 50%, #0a1628 100%);
+  background: var(--bg-main) !important;
   background-attachment: fixed;
   color: var(--fg);
 }
 .dark .program-card {
-  background: linear-gradient(145deg, #111827 0%, #0b1220 100%);
-  color: #e7edf7;
+  background: var(--bg-elevated) !important;
+  color: var(--text-primary-broadcast);
 }
-.dark .grid > div { background: var(--grid-card); }
+.dark .grid > div { 
+  background: var(--bg-surface) !important;
+  border-color: var(--border-subtle) !important;
+}
+.dark .week-agenda__matrix {
+  background: var(--bg-surface) !important;
+  border-color: var(--border-subtle) !important;
+}
+.dark .week-agenda__slot {
+  background: var(--bg-elevated) !important;
+  border-color: var(--border-subtle) !important;
+  border-bottom: 2px solid var(--border-subtle) !important;
+}
+
+/* ===================================
+   🔠 TYPOGRAPHIE BROADCAST
+   =================================== */
+
+/* Titres broadcast - MAJUSCULES avec tracking */
+.broadcast-title,
+.broadcast-heading {
+  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-primary-broadcast);
+}
+
+/* Heures / timelines - Monospace strict */
+.broadcast-time,
+.broadcast-hour {
+  font-family: 'JetBrains Mono', 'Roboto Mono', 'Courier New', monospace;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--text-primary-broadcast);
+  font-variant-numeric: tabular-nums; /* Alignement vertical strict */
+}
+
+/* Contenu broadcast */
+.broadcast-text {
+  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-weight: 400;
+  color: var(--text-secondary-broadcast);
+  line-height: 1.5;
+}
+
+.broadcast-text-medium {
+  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-weight: 500;
+  color: var(--text-secondary-broadcast);
+}
+
+/* Tailles spécifiques pour lisibilité à distance */
+.broadcast-title-xl {
+  font-size: 2rem; /* 32px */
+  line-height: 1.2;
+}
+
+.broadcast-title-lg {
+  font-size: 1.5rem; /* 24px */
+  line-height: 1.3;
+}
+
+.broadcast-title-md {
+  font-size: 1.25rem; /* 20px */
+  line-height: 1.4;
+}
+
+.broadcast-time-xl {
+  font-size: 1.75rem; /* 28px */
+}
+
+.broadcast-time-lg {
+  font-size: 1.5rem; /* 24px */
+}
+
+.broadcast-time-md {
+  font-size: 1.25rem; /* 20px */
+}
+
+/* Programme ON AIR - Style broadcast strict */
+.program-onair {
+  background-color: var(--onair-red) !important;
+  color: var(--text-primary-broadcast) !important;
+  border-color: var(--text-primary-broadcast) !important;
+  border-width: 4px !important;
+  box-shadow: 0 0 30px rgba(225, 6, 0, 0.6) !important;
+  animation: broadcast-pulse 2s ease-in-out infinite !important;
+  z-index: 1000 !important; /* Toujours au-dessus */
+}
+
+/* Adaptation des programmes ON AIR dans la grille */
+.week-program.program-onair,
+.program.program-onair {
+  background: var(--onair-red) !important;
+  color: #FFFFFF !important;
+  border: 4px solid #FFFFFF !important;
+  box-shadow: 0 0 30px rgba(225, 6, 0, 0.6) !important;
+}
+
+.week-program.program-onair .week-program__title,
+.program.program-onair strong {
+  color: #FFFFFF !important;
+  font-weight: 800 !important;
+}
+
+.week-program.program-onair .week-program__time {
+  color: #FFFFFF !important;
+  font-weight: 800 !important;
+}
 
 /* ===================================
    🏷️ STATUTS COHÉRENTS
@@ -644,9 +806,11 @@ body {
 }
 
 .status-onair {
-  background-color: var(--status-onair-bg);
-  color: var(--status-onair-text);
-  border-color: var(--status-onair-text);
+  background-color: var(--onair-red) !important;
+  color: var(--text-primary-broadcast) !important;
+  border-color: var(--text-primary-broadcast) !important;
+  border-width: 4px !important;
+  box-shadow: 0 0 30px rgba(225, 6, 0, 0.6) !important;
 }
 
 .status-done {
@@ -675,6 +839,29 @@ body {
    =================================== */
 .hover-glow:hover {
   box-shadow: 0 0 12px var(--accent);
+}
+
+/* ===================================
+   📆 WEEK AGENDA VIEW - BROADCAST STYLE
+   =================================== */
+
+/* Grille plus respirante */
+.week-agenda__matrix {
+  gap: 16px !important; /* Au lieu de 12px */
+}
+
+/* Lignes horizontales mieux marquées */
+.week-agenda__slot {
+  border-bottom: 2px solid var(--border-subtle) !important;
+}
+
+/* Heures en monospace */
+.week-agenda__hour,
+.week-agenda__hour--label {
+  font-family: 'JetBrains Mono', 'Roboto Mono', 'Courier New', monospace !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.05em !important;
+  font-variant-numeric: tabular-nums !important;
 }
 
 /* ===================================
@@ -723,8 +910,8 @@ body {
 }
 
 .dark .week-agenda__day {
-  background: linear-gradient(160deg, rgba(11, 18, 32, 0.9), rgba(6, 10, 19, 0.82));
-  border-color: rgba(148, 163, 184, 0.26);
+  background: linear-gradient(160deg, var(--bg-surface), var(--bg-elevated));
+  border-color: var(--border-subtle);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 10px 24px -18px rgba(0, 0, 0, 0.7);
 }
 
@@ -732,6 +919,8 @@ body {
   font-size: 0.95rem;
   font-weight: 700;
   color: var(--fg);
+  text-transform: uppercase; /* Broadcast style */
+  letter-spacing: 0.04em;
 }
 
 .week-agenda__day-count {
@@ -744,10 +933,10 @@ body {
   display: grid;
   grid-template-columns: 120px repeat(var(--week-days, 7), minmax(160px, 1fr));
   grid-auto-rows: var(--slot-height, 54px);
-  gap: 12px;
-  padding: 22px 22px 28px;
+  gap: 16px; /* Plus respirant - broadcast style */
+  padding: 24px 24px 32px; /* Plus d'espace */
   border-radius: 26px;
-  border: 1px solid rgba(148, 163, 184, 0.18);
+  border: 2px solid var(--border-subtle); /* Bordure plus marquée */
   background: var(--grid-surface);
   box-shadow: var(--grid-shadow);
   overflow: hidden;
@@ -858,6 +1047,13 @@ body {
 .week-program:hover {
   transform: translateY(-4px);
   box-shadow: var(--program-shadow-hover, 0 26px 48px -26px rgba(15, 23, 42, 0.55));
+  border-color: var(--accent) !important;
+}
+
+/* Hover désactivé pour ON AIR (focus visuel permanent) */
+.week-program.program-onair:hover {
+  transform: none;
+  box-shadow: 0 0 40px rgba(225, 6, 0, 0.9) !important;
 }
 
 .week-program__header {
@@ -870,8 +1066,11 @@ body {
 }
 
 .week-program__time {
-  font-weight: 600;
+  font-family: 'JetBrains Mono', 'Roboto Mono', 'Courier New', monospace; /* Broadcast monospace */
+  font-weight: 700;
   color: var(--program-accent, var(--accent));
+  letter-spacing: 0.05em;
+  font-variant-numeric: tabular-nums;
 }
 
 .week-program__duration {
@@ -886,6 +1085,9 @@ body {
   font-size: 0.95rem;
   font-weight: 700;
   color: var(--card-text);
+  text-transform: uppercase; /* Broadcast style */
+  letter-spacing: 0.02em;
+  line-height: 1.3;
 }
 
 .week-program__chips {
@@ -950,6 +1152,108 @@ body {
 }
 
 /* ===================================
+   📱 MOBILE & TABLETTE - DESIGN BROADCAST
+   Styles selon spécification UI/UX mobile/tablette
+   =================================== */
+
+/* Safe area pour mobile (notch, etc.) */
+.safe-area-top {
+  padding-top: env(safe-area-inset-top);
+}
+
+.safe-area-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Typographie mobile/tablette broadcast */
+.mobile-title {
+  font-family: 'Inter', 'Roboto', -apple-system, BlinkMacSystemFont, 'SF Pro', sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #F1F5F9;
+}
+
+.mobile-body {
+  font-family: 'Inter', 'Roboto', -apple-system, BlinkMacSystemFont, 'SF Pro', sans-serif;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: #F1F5F9;
+}
+
+.mobile-small {
+  font-family: 'Inter', 'Roboto', -apple-system, BlinkMacSystemFont, 'SF Pro', sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: #94A3B8;
+}
+
+.mobile-time {
+  font-family: 'JetBrains Mono', 'Roboto Mono', 'Courier New', 'Monaco', monospace;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #F1F5F9;
+}
+
+/* Typographie tablette (+20%) */
+@media (min-width: 768px) {
+  .tablet-title {
+    font-family: 'Inter', 'Roboto', -apple-system, BlinkMacSystemFont, 'SF Pro', sans-serif;
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.3;
+    color: #F1F5F9;
+  }
+
+  .tablet-body {
+    font-family: 'Inter', 'Roboto', -apple-system, BlinkMacSystemFont, 'SF Pro', sans-serif;
+    font-size: 18px;
+    font-weight: 500;
+    line-height: 1.5;
+    color: #F1F5F9;
+  }
+
+  .tablet-small {
+    font-family: 'Inter', 'Roboto', -apple-system, BlinkMacSystemFont, 'SF Pro', sans-serif;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.4;
+    color: #94A3B8;
+  }
+
+  .tablet-time {
+    font-family: 'JetBrains Mono', 'Roboto Mono', 'Courier New', 'Monaco', monospace;
+    font-size: 17px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: #F1F5F9;
+  }
+}
+
+/* Scroll mobile optimisé */
+.mobile-scroll {
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+}
+
+/* Animation ON AIR pulse */
+@keyframes mobile-on-air-pulse {
+  0%, 100% {
+    box-shadow: 0 0 20px rgba(193, 18, 31, 0.5);
+  }
+  50% {
+    box-shadow: 0 0 30px rgba(193, 18, 31, 0.8);
+  }
+}
+
+.mobile-on-air-pulse {
+  animation: mobile-on-air-pulse 2s ease-in-out infinite;
+}
+
+/* ===================================
    🎛️ MODE UI RÉGIE ON AIR
    Styles optimisés pour régie live
    =================================== */
@@ -966,36 +1270,39 @@ body[data-ui-mode="REGIE"] {
 }
 
 body[data-ui-mode="REGIE"].dark {
-  --regie-bg: #0a0a0a;
-  --regie-text: #ffffff;
-  --regie-border: #ffffff;
-  --regie-onair-bg: #ff0000;
-  --regie-onair-text: #ffffff;
+  --regie-bg: var(--bg-main);
+  --regie-text: var(--text-primary-broadcast);
+  --regie-border: var(--border-subtle);
+  --regie-onair-bg: var(--onair-red);
+  --regie-onair-text: var(--text-primary-broadcast);
 }
 
 /* Horaires en police monospace, taille augmentée */
 body[data-ui-mode="REGIE"] .regie-time {
-  font-family: 'Courier New', 'Monaco', 'Menlo', monospace !important;
-  font-size: var(--regie-time-size) !important;
+  font-family: 'JetBrains Mono', 'Roboto Mono', 'Courier New', 'Monaco', 'Menlo', monospace !important;
+  font-size: 2rem !important; /* 32px */
   font-weight: 700 !important;
   letter-spacing: 0.05em;
   color: var(--regie-text) !important;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Titres de programmes plus grands */
 body[data-ui-mode="REGIE"] .regie-title {
-  font-size: var(--regie-title-size) !important;
-  font-weight: 600 !important;
-  line-height: 1.4 !important;
+  font-size: 2.5rem !important; /* 40px */
+  font-weight: 700 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  line-height: 1.2 !important;
 }
 
 /* Programme ON AIR : mise en évidence maximale */
 body[data-ui-mode="REGIE"] .program-onair {
-  background: var(--regie-onair-bg) !important;
-  color: var(--regie-onair-text) !important;
-  border: 3px solid var(--regie-onair-text) !important;
-  box-shadow: 0 0 20px rgba(255, 0, 0, 0.5) !important;
-  animation: regie-pulse 2s ease-in-out infinite !important;
+  background: var(--onair-red) !important;
+  color: var(--text-primary-broadcast) !important;
+  border: 4px solid var(--text-primary-broadcast) !important;
+  box-shadow: 0 0 30px rgba(225, 6, 0, 0.6) !important;
+  animation: broadcast-pulse 2s ease-in-out infinite !important;
   z-index: 1000 !important;
 }
 
@@ -1005,6 +1312,16 @@ body[data-ui-mode="REGIE"] .program-onair {
   }
   50% {
     box-shadow: 0 0 30px rgba(255, 0, 0, 0.8);
+  }
+}
+
+/* Animation pulse broadcast pour ON AIR */
+@keyframes broadcast-pulse {
+  0%, 100% {
+    box-shadow: 0 0 20px rgba(225, 6, 0, 0.5);
+  }
+  50% {
+    box-shadow: 0 0 40px rgba(225, 6, 0, 0.9);
   }
 }
 
@@ -1040,4 +1357,16 @@ body[data-ui-mode="DIRECTION"] .stats-item {
   background: rgba(59, 130, 246, 0.1);
   border-radius: 4px;
   margin: 4px 0;
+}
+
+/* ===================================
+   📱 HEADER - Scroll horizontal invisible
+   =================================== */
+header > div > div {
+  -ms-overflow-style: none;  /* IE and Edge */
+  scrollbar-width: none;  /* Firefox */
+}
+
+header > div > div::-webkit-scrollbar {
+  display: none;  /* Chrome, Safari, Opera */
 }

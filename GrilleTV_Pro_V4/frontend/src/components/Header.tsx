@@ -14,6 +14,7 @@ interface HeaderProps {
   onExportDayPDF?: () => void
   onExportCSV?: () => void
   onExportJSON?: () => void
+  onExportEPG?: () => void
   onImportJSON?: () => void
   onSaveCloud: () => void
   onSync: () => void
@@ -32,6 +33,7 @@ const Header: React.FC<HeaderProps> = ({
   onExportDayPDF,
   onExportCSV,
   onExportJSON,
+  onExportEPG,
   onImportJSON,
   onSaveCloud,
   onSync,
@@ -43,8 +45,17 @@ const Header: React.FC<HeaderProps> = ({
   const [showExportMenu, setShowExportMenu] = React.useState(false)
   const [showMobileMenu, setShowMobileMenu] = React.useState(false)
   const [showActionsMenu, setShowActionsMenu] = React.useState(false)
+  const [currentTime, setCurrentTime] = React.useState(new Date())
   const menuRef = React.useRef<HTMLDivElement>(null)
   const actionsMenuRef = React.useRef<HTMLDivElement>(null)
+
+  // Mise à jour de l'heure chaque seconde
+  React.useEffect(() => {
+    const interval = setInterval(() => {
+      setCurrentTime(new Date())
+    }, 1000)
+    return () => clearInterval(interval)
+  }, [])
 
   React.useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -69,52 +80,73 @@ const Header: React.FC<HeaderProps> = ({
         opacity: 0.95,
       }}
     >
-      <div className="container mx-auto px-4 sm:px-6">
-        <div className="flex h-18 sm:h-20 items-center justify-between gap-4 sm:gap-6" style={{ minHeight: '4.5rem' }}>
-          {/* Logo & Brand */}
-          <div className="flex items-center gap-3 flex-shrink-0">
+      <div className="container mx-auto px-2 sm:px-4">
+        <div 
+          className="flex h-16 sm:h-18 items-center justify-between gap-1 sm:gap-2" 
+          style={{ 
+            minHeight: '4rem', 
+            flexWrap: 'nowrap', 
+            overflowX: 'auto',
+            scrollbarWidth: 'none',
+            msOverflowStyle: 'none'
+          }}
+        >
+          {/* Logo & Brand - Version compacte */}
+          <div className="flex items-center gap-2 flex-shrink-0">
             <div className="relative">
               <img
                 src={`${import.meta.env.BASE_URL || '/'}logo.png`}
                 alt="Logo Broadcast SN"
-                className="w-10 h-10 rounded-xl border-2 border-amber-500/30 shadow-lg shadow-amber-500/20"
+                className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg border-2 border-amber-500/30 shadow-lg shadow-amber-500/20"
               />
-              <div className="absolute -top-1 -right-1 w-3 h-3 bg-emerald-500 rounded-full border-2 border-white dark:border-slate-900 animate-pulse" />
+              <div className="absolute -top-0.5 -right-0.5 w-2 h-2 sm:w-3 sm:h-3 bg-emerald-500 rounded-full border border-white dark:border-slate-900 animate-pulse" />
             </div>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-bold bg-gradient-to-r from-[var(--text-primary)] to-[var(--text-secondary)] bg-clip-text text-transparent">
+            <div className="hidden sm:block">
+              <h1 className="text-lg sm:text-xl font-bold bg-gradient-to-r from-[var(--text-primary)] to-[var(--text-secondary)] bg-clip-text text-transparent">
                 Broadcast SN
               </h1>
-              <p className="text-xs sm:text-sm text-[var(--text-secondary)] flex items-center gap-1.5 font-medium">
-                <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
-                {user?.email || 'Non connecté'}
+              <p className="text-xs text-[var(--text-secondary)] flex items-center gap-1 font-medium">
+                <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
+                {user?.email?.split('@')[0] || 'Non connecté'}
               </p>
             </div>
           </div>
 
-          {/* Stats & Cloud Sync */}
-          <div className="hidden md:flex items-center gap-2">
+          {/* Heure live & Statut LIVE - Version compacte */}
+          <div className="hidden sm:flex items-center gap-2 border-l pl-2 flex-shrink-0" style={{ borderColor: 'var(--border-subtle)' }}>
+            <div className="broadcast-time text-sm sm:text-base font-bold">
+              {currentTime.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+            </div>
+            <div className="flex items-center gap-1">
+              <div className="w-2 h-2 bg-[#E10600] rounded-full animate-pulse" style={{ boxShadow: '0 0 6px rgba(225, 6, 0, 0.6)' }} />
+              <span className="broadcast-title text-xs font-bold uppercase">LIVE</span>
+            </div>
+          </div>
+
+          {/* Stats & Cloud Sync - Version compacte */}
+          <div className="hidden md:flex items-center gap-1.5 flex-shrink-0">
             <CloudSyncIndicator />
-            <Badge variant="info" size="sm">
-              {programsCount} programme{programsCount > 1 ? 's' : ''}
+            <Badge variant="info" size="sm" className="text-xs px-1.5 py-0.5">
+              {programsCount} prog{programsCount > 1 ? 's' : ''}
             </Badge>
           </div>
 
-          {/* Actions principales - Desktop */}
-          <div className="hidden lg:flex items-center gap-1.5 flex-wrap">
+          {/* Actions principales - Desktop - Optimisé pour visibilité */}
+          <div className="hidden md:flex items-center gap-1 flex-nowrap flex-shrink-0">
             {/* Bouton principal : Ajouter un programme */}
             <Button
               variant="primary"
               size="sm"
               onClick={onAddProgram}
-              leftIcon={<Plus className="w-4 h-4" />}
-              className="font-bold text-sm px-4 py-2 shadow-lg hover:shadow-xl hover:scale-105 transition-all"
+              leftIcon={<Plus className="w-3.5 h-3.5" />}
+              className="font-bold text-xs px-2 py-1.5 shadow-lg hover:shadow-xl hover:scale-105 transition-all whitespace-nowrap flex-shrink-0"
             >
-              Nouveau
+              <span className="hidden lg:inline">Nouveau</span>
+              <span className="lg:hidden">+</span>
             </Button>
 
             {/* Groupe : Export/Import */}
-            <div className="relative" ref={menuRef}>
+            <div className="relative flex-shrink-0" ref={menuRef}>
               <Button
                 variant="accent"
                 size="sm"
@@ -122,10 +154,11 @@ const Header: React.FC<HeaderProps> = ({
                   setShowExportMenu(!showExportMenu)
                   setShowActionsMenu(false)
                 }}
-                leftIcon={<Download className="w-4 h-4" />}
-                className="font-medium text-xs px-3 py-1.5"
+                leftIcon={<Download className="w-3.5 h-3.5" />}
+                className="font-medium text-xs px-2 py-1.5 whitespace-nowrap"
               >
-                Export
+                <span className="hidden lg:inline">Export</span>
+                <span className="lg:hidden">Exp</span>
               </Button>
               {showExportMenu && (
                 <div 
@@ -193,6 +226,22 @@ const Header: React.FC<HeaderProps> = ({
                       <span>Export JSON</span>
                     </button>
                   )}
+                  {onExportEPG && (
+                    <button
+                      onClick={() => {
+                        onExportEPG()
+                        setShowExportMenu(false)
+                      }}
+                      className="w-full px-4 py-2.5 text-left text-sm flex items-center gap-3 border-t hover:bg-surface-hover transition-colors font-medium"
+                      style={{ 
+                        color: 'var(--card-text)',
+                        borderColor: 'var(--card-border)',
+                      }}
+                    >
+                      <FileDown className="w-4 h-4" />
+                      <span>Export EPG (vMix)</span>
+                    </button>
+                  )}
                   {onImportJSON && (
                     <>
                       <div className="px-3 py-2 border-t mt-1" style={{ borderColor: 'var(--card-border)' }}>
@@ -217,63 +266,62 @@ const Header: React.FC<HeaderProps> = ({
               )}
             </div>
 
-            {/* Groupe : Actions rapides */}
-            <div className="flex items-center gap-1 border-l pl-1.5" style={{ borderColor: 'var(--border)' }}>
+            {/* Groupe : Actions rapides - Version compacte */}
+            <div className="flex items-center gap-0.5 border-l pl-1 flex-shrink-0" style={{ borderColor: 'var(--border)' }}>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={onSaveCloud}
-                leftIcon={<Save className="w-3.5 h-3.5" />}
-                className="font-medium text-xs px-2.5 py-1.5"
+                leftIcon={<Save className="w-3 h-3" />}
+                className="font-medium text-xs px-1.5 py-1 whitespace-nowrap"
                 title="Sauvegarder dans le cloud"
               >
-                <span className="hidden xl:inline">Sauvegarder</span>
-                <span className="xl:hidden">Save</span>
+                <span className="hidden lg:inline">Save</span>
               </Button>
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={onSync}
-                leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
-                className="font-medium text-xs px-2.5 py-1.5"
+                leftIcon={<RefreshCw className="w-3 h-3" />}
+                className="font-medium text-xs px-1.5 py-1 whitespace-nowrap"
                 title="Synchroniser"
               >
-                Sync
+                <span className="hidden lg:inline">Sync</span>
               </Button>
             </div>
 
-            {/* Sélecteur de mode UI */}
-            <UIModeSelector />
+            {/* Sélecteur de mode UI - Version compacte */}
+            <div className="flex-shrink-0">
+              <UIModeSelector />
+            </div>
 
-            {/* Groupe : Paramètres */}
-            <div className="flex items-center gap-1 border-l pl-1.5" style={{ borderColor: 'var(--border)' }}>
+            {/* Groupe : Paramètres - Version compacte */}
+            <div className="flex items-center gap-0.5 border-l pl-1 flex-shrink-0" style={{ borderColor: 'var(--border)' }}>
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={onThemeToggle}
-                leftIcon={theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-                className="font-medium text-xs px-2.5 py-1.5"
+                leftIcon={theme === 'dark' ? <Sun className="w-3 h-3" /> : <Moon className="w-3 h-3" />}
+                className="font-medium text-xs px-1.5 py-1 whitespace-nowrap"
                 title={`Passer en mode ${theme === 'dark' ? 'clair' : 'sombre'}`}
               >
-                <span className="hidden xl:inline">{theme === 'dark' ? 'Clair' : 'Sombre'}</span>
-                <span className="xl:hidden">{theme === 'dark' ? '☀️' : '🌙'}</span>
+                <span className="hidden lg:inline">{theme === 'dark' ? '☀️' : '🌙'}</span>
               </Button>
               <Button
                 variant="danger"
                 size="sm"
                 onClick={onLogout}
-                leftIcon={<LogOut className="w-3.5 h-3.5" />}
-                className="font-medium text-xs px-2.5 py-1.5"
+                leftIcon={<LogOut className="w-3 h-3" />}
+                className="font-medium text-xs px-1.5 py-1 whitespace-nowrap"
                 title="Se déconnecter"
               >
-                <span className="hidden xl:inline">Déconnexion</span>
-                <span className="xl:hidden">Exit</span>
+                <span className="hidden lg:inline">Exit</span>
               </Button>
             </div>
           </div>
 
           {/* Actions mobiles - Menu hamburger */}
-          <div className="lg:hidden flex items-center gap-2">
+          <div className="md:hidden flex items-center gap-2">
             {/* Bouton principal mobile */}
             <Button
               variant="primary"

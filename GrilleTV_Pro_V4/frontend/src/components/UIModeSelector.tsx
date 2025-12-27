@@ -34,7 +34,7 @@ const UIModeSelector: React.FC = () => {
   ]
 
   return (
-    <div className="flex items-center gap-1 border-l pl-2" style={{ borderColor: 'var(--border)' }}>
+    <div className="flex items-center gap-0.5 border-l pl-1 flex-shrink-0" style={{ borderColor: 'var(--border)' }}>
       {modes.map((m) => {
         const Icon = m.icon
         const isActive = mode === m.value
@@ -44,15 +44,15 @@ const UIModeSelector: React.FC = () => {
             variant={isActive ? 'primary' : 'ghost'}
             size="sm"
             onClick={() => setMode(m.value)}
-            leftIcon={<Icon className="w-3.5 h-3.5" />}
+            leftIcon={<Icon className="w-3 h-3" />}
             className={cn(
-              'font-medium text-xs px-2.5 py-1.5 transition-all',
+              'font-medium text-xs px-1.5 py-1 transition-all whitespace-nowrap',
               isActive && 'shadow-md'
             )}
             title={m.description}
           >
-            <span className="hidden xl:inline">{m.label}</span>
-            <span className="xl:hidden">{m.label.split(' ')[0]}</span>
+            <span className="hidden lg:inline">{m.label}</span>
+            <span className="lg:hidden">{m.label.split(' ')[0]}</span>
           </Button>
         )
       })}

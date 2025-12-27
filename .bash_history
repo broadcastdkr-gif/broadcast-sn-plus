@@ -73,3 +73,5 @@ curl https://sunu-live.broadcastsnplus.com/grille/api/v3/grids
 # Retourne: {"error":"Missing token"} ✅ (normal sans authentification)
 pm2 logs grilletv-backend --lines 50
 pm2 logs grilletv-backend --lines 100
+   pm2 logs grilletv-backend --lines 50
+   pm2 logs grilletv-backend --lines 50

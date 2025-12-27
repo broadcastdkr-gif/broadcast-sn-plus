@@ -18,6 +18,8 @@ import { ensureAuth, requireRole, requirePermission, requireAnyPermission } from
 import { auditCreate, auditUpdate, auditDelete, auditPublish, auditArchive, auditStatusChange, getAuditContext } from './lib/audit.js'
 // @ts-ignore - telegram-notifier.js est un fichier legacy JS
 import { notifyTelegram } from './telegram-notifier.js'
+// Système d'alertes broadcast
+import { sendOnAirAlert, sendAnomalyAlert } from './alerts/index.js'
 import { generalLimiter, authLimiter, writeLimiter } from './middleware/security.js'
 import { asyncHandler } from './middleware/errorHandler.js'
 import {
@@ -543,6 +545,12 @@ router.post('/grids/:gridId/programs',
       // Invalider le cache des programmes
       await invalidateCache(`programs:grid:${gridId}:*`)
       
+      // Génération automatique EPG
+      const { autoGenerateEPG } = await import('./lib/epg-auto-generator.js')
+      autoGenerateEPG(gridId).catch((error) => {
+        console.error('❌ Erreur génération automatique EPG:', error.message)
+      })
+      
       console.error('[BACKEND] 📤 Envoi réponse au frontend:', JSON.stringify({
         id: saved.id,
         title: saved.title
@@ -572,12 +580,38 @@ router.put('/programs/:id',
   validateUpdateProgram,
   handleValidationErrors,
   asyncHandler(async (req: Request, res: Response) => {
-    const existing = await store.getProgram(requireParam(req.params.id, "ID"))
-    if (!existing) return res.status(404).json({ error: 'Programme non trouvé' })
+    const programId = requireParam(req.params.id, "ID")
+    console.error('[BACKEND] 📝 Mise à jour programme - Données reçues:', {
+      programId,
+      title: req.body.title,
+      startTime: req.body.startTime,
+      endTime: req.body.endTime,
+      days: req.body.days,
+      userId: req.user!.id
+    })
+    
+    const existing = await store.getProgram(programId)
+    if (!existing) {
+      console.error('[BACKEND] ❌ Programme non trouvé:', programId)
+      return res.status(404).json({ error: 'Programme non trouvé' })
+    }
     
     const before = { ...existing }
-    const program = { ...existing, ...req.body, id: requireParam(req.params.id, "ID"), createdBy: existing.createdBy }
+    const program = { ...existing, ...req.body, id: programId, createdBy: existing.createdBy }
+    
+    console.error('[BACKEND] 💾 Sauvegarde programme dans Prisma:', {
+      id: program.id,
+      title: program.title,
+      gridId: program.gridId
+    })
+    
     const after = await store.saveProgram(program)
+    
+    console.error('[BACKEND] ✅ Programme mis à jour avec succès:', {
+      id: after.id,
+      title: after.title,
+      gridId: after.gridId
+    })
     
     const statusChanged = before.opStatus !== after.opStatus
     
@@ -586,12 +620,51 @@ router.put('/programs/:id',
     
     // Audit trail
     if (statusChanged) {
-      await auditStatusChange('Program', requireParam(req.params.id, "ID"), before, after, getAuditContext(req))
+      await auditStatusChange('Program', programId, before, after, getAuditContext(req))
       await notifyTelegram('PROGRAM_STATUS_CHANGED', { program: after, oldStatus: before.opStatus })
+      
+      // Alertes broadcast selon le nouveau statut
+      if (after.opStatus === 'AIRED' && before.opStatus !== 'AIRED') {
+        // Programme vient de passer à ON AIR
+        sendOnAirAlert(programId).catch((error) => {
+          console.error('❌ Erreur alerte ON AIR:', error.message)
+        })
+      } else if (after.opStatus === 'DELAYED') {
+        // Programme en retard
+        sendAnomalyAlert(programId, 'DELAYED', after.startTime).catch((error) => {
+          console.error('❌ Erreur alerte anomalie:', error.message)
+        })
+      } else if (after.opStatus === 'OVERRUN') {
+        // Programme dépasse son horaire
+        sendAnomalyAlert(programId, 'OVERRUN', after.endTime).catch((error) => {
+          console.error('❌ Erreur alerte anomalie:', error.message)
+        })
+      } else if (after.opStatus === 'SKIPPED') {
+        // Programme sauté
+        sendAnomalyAlert(programId, 'SKIPPED', after.startTime).catch((error) => {
+          console.error('❌ Erreur alerte anomalie:', error.message)
+        })
+      } else if (after.opStatus === 'MANUAL_OVERRIDE') {
+        // Override manuel
+        sendAnomalyAlert(programId, 'MANUAL_OVERRIDE', after.startTime).catch((error) => {
+          console.error('❌ Erreur alerte anomalie:', error.message)
+        })
+      }
     } else {
-      await auditUpdate('Program', requireParam(req.params.id, "ID"), before, after, getAuditContext(req))
+      await auditUpdate('Program', programId, before, after, getAuditContext(req))
       await notifyTelegram('PROGRAM_UPDATED', { program: after })
     }
+    
+    // Génération automatique EPG
+    const { autoGenerateEPG } = await import('./lib/epg-auto-generator.js')
+    autoGenerateEPG(after.gridId).catch((error) => {
+      console.error('❌ Erreur génération automatique EPG:', error.message)
+    })
+    
+    console.error('[BACKEND] 📤 Envoi réponse mise à jour:', {
+      id: after.id,
+      title: after.title
+    })
     
     res.json(after)
   })
@@ -616,6 +689,32 @@ router.post('/programs/:id/status',
     await auditStatusChange('Program', requireParam(req.params.id, "ID"), before, after, getAuditContext(req))
     
     await notifyTelegram('PROGRAM_STATUS_CHANGED', { program: after, oldStatus: before.opStatus })
+    
+    // Alertes broadcast selon le nouveau statut
+    const programId = requireParam(req.params.id, "ID")
+    if (after.opStatus === 'AIRED' && before.opStatus !== 'AIRED') {
+      // Programme vient de passer à ON AIR
+      sendOnAirAlert(programId).catch((error) => {
+        console.error('❌ Erreur alerte ON AIR:', error.message)
+      })
+    } else if (after.opStatus === 'DELAYED') {
+      sendAnomalyAlert(programId, 'DELAYED', after.startTime).catch((error) => {
+        console.error('❌ Erreur alerte anomalie:', error.message)
+      })
+    } else if (after.opStatus === 'OVERRUN') {
+      sendAnomalyAlert(programId, 'OVERRUN', after.endTime).catch((error) => {
+        console.error('❌ Erreur alerte anomalie:', error.message)
+      })
+    } else if (after.opStatus === 'SKIPPED') {
+      sendAnomalyAlert(programId, 'SKIPPED', after.startTime).catch((error) => {
+        console.error('❌ Erreur alerte anomalie:', error.message)
+      })
+    } else if (after.opStatus === 'MANUAL_OVERRIDE') {
+      sendAnomalyAlert(programId, 'MANUAL_OVERRIDE', after.startTime).catch((error) => {
+        console.error('❌ Erreur alerte anomalie:', error.message)
+      })
+    }
+    
     res.json(after)
   })
 )
@@ -631,6 +730,13 @@ router.delete('/programs/:id', generalLimiter, writeLimiter, ensureAuth, require
     await auditDelete('Program', requireParam(req.params.id, "ID"), existing, getAuditContext(req))
     
     await notifyTelegram('PROGRAM_DELETED', { programId: requireParam(req.params.id, "ID") })
+    
+    // Génération automatique EPG
+    const { autoGenerateEPG } = await import('./lib/epg-auto-generator.js')
+    autoGenerateEPG(existing.gridId).catch((error) => {
+      console.error('❌ Erreur génération automatique EPG:', error.message)
+    })
+    
     res.json({ ok: true })
   } catch (error: any) {
     console.error('Erreur suppression programme:', error)
@@ -791,9 +897,11 @@ router.put('/ads/:id', generalLimiter, writeLimiter, ensureAuth, requirePermissi
     // Audit trail
     await auditUpdate('AdLog', requireParam(req.params.id, "ID"), before, after, getAuditContext(req))
     
-    if (after.status === 'MISSED') {
-      await notifyTelegram('AD_MISSED', { adLog: after })
-    }
+    // Vérifier si la pub a été manquée (logique métier à implémenter si nécessaire)
+    // Le modèle AdLog n'a pas de champ 'status' dans le schéma Prisma
+    // if ((after as any).status === 'MISSED') {
+    //   await notifyTelegram('AD_MISSED', { adLog: after })
+    // }
     
     res.json(after)
   } catch (error: any) {
@@ -981,11 +1089,14 @@ router.delete('/notifications/rules/:id', generalLimiter, writeLimiter, ensureAu
 })
 
 // ============================================
-// AUDIT LOGS (nouveau endpoint)
+// AUDIT LOGS
 // ============================================
+
+// Récupérer les logs d'audit pour une entité spécifique
 router.get('/audit/:entityType/:entityId', generalLimiter, ensureAuth, requirePermission('audit', 'read'), async (req: Request, res: Response) => {
   try {
-    const { entityType, entityId } = req.params
+    const entityType = requireParam(req.params.entityType, "Type d'entité")
+    const entityId = requireParam(req.params.entityId, "ID d'entité")
     const logs = await prisma.auditLog.findMany({
       where: {
         entityType,
@@ -1012,6 +1123,483 @@ router.get('/audit/:entityType/:entityId', generalLimiter, ensureAuth, requirePe
     res.status(500).json({ error: error.message })
   }
 })
+
+// Récupérer tous les logs d'audit avec filtres
+router.get('/audit', generalLimiter, ensureAuth, requirePermission('audit', 'read'), async (req: Request, res: Response) => {
+  try {
+    const { entityType, entityId, userId, action, startDate, endDate, limit = 100 } = req.query
+    
+    const where: any = {}
+    
+    if (entityType) where.entityType = entityType as string
+    if (entityId) where.entityId = entityId as string
+    if (userId) where.userId = userId as string
+    if (action) where.action = action as string
+    
+    if (startDate || endDate) {
+      where.createdAt = {}
+      if (startDate) where.createdAt.gte = new Date(startDate as string)
+      if (endDate) where.createdAt.lte = new Date(endDate as string)
+    }
+    
+    const logs = await prisma.auditLog.findMany({
+      where,
+      orderBy: {
+        createdAt: 'desc'
+      },
+      take: Number(limit),
+      include: {
+        user: {
+          select: {
+            id: true,
+            email: true,
+            displayName: true,
+            role: true
+          }
+        }
+      }
+    })
+    
+    res.json(logs)
+  } catch (error: any) {
+    console.error('Erreur logs audit:', error)
+    res.status(500).json({ error: error.message })
+  }
+})
+
+// ============================================
+// ENDPOINTS ALERTES BROADCAST
+// ============================================
+
+/**
+ * POST /api/v3/alerts/daily-schedule
+ * Envoie le programme journalier (matin ou soir)
+ * Requiert: ADMIN ou DIRECTION
+ */
+router.post('/alerts/daily-schedule',
+  generalLimiter,
+  ensureAuth,
+  requireAnyPermission([
+    { resource: 'alert', action: 'send' },
+    { resource: 'admin', action: 'all' }
+  ]),
+  asyncHandler(async (req: Request, res: Response) => {
+    const { gridId, period } = req.body
+    
+    if (!gridId) {
+      return res.status(400).json({ error: 'gridId requis' })
+    }
+    
+    if (period !== 'MORNING' && period !== 'EVENING') {
+      return res.status(400).json({ error: 'period doit être MORNING ou EVENING' })
+    }
+    
+    const { sendDailySchedule } = await import('./alerts/index.js')
+    const success = await sendDailySchedule(gridId, period)
+    
+    if (success) {
+      res.json({ 
+        ok: true, 
+        message: `Programme ${period.toLowerCase()} envoyé avec succès`,
+        period,
+        gridId 
+      })
+    } else {
+      res.status(500).json({ error: 'Erreur lors de l\'envoi du programme' })
+    }
+  })
+)
+
+/**
+ * POST /api/v3/alerts/preparation/:programId
+ * Envoie une alerte de préparation pour un programme
+ * Requiert: ADMIN ou DIRECTION
+ */
+router.post('/alerts/preparation/:programId',
+  generalLimiter,
+  ensureAuth,
+  requireAnyPermission([
+    { resource: 'alert', action: 'send' },
+    { resource: 'admin', action: 'all' }
+  ]),
+  asyncHandler(async (req: Request, res: Response) => {
+    const programId = requireParam(req.params.programId, "ID de programme")
+    
+    const { sendPreparationAlert } = await import('./alerts/index.js')
+    const success = await sendPreparationAlert(programId)
+    
+    if (success) {
+      res.json({ 
+        ok: true, 
+        message: 'Alerte de préparation envoyée avec succès',
+        programId 
+      })
+    } else {
+      res.status(500).json({ error: 'Erreur lors de l\'envoi de l\'alerte' })
+    }
+  })
+)
+
+/**
+ * POST /api/v3/alerts/on-air/:programId
+ * Envoie une alerte ON AIR pour un programme
+ * Requiert: ADMIN ou DIRECTION
+ */
+router.post('/alerts/on-air/:programId',
+  generalLimiter,
+  ensureAuth,
+  requireAnyPermission([
+    { resource: 'alert', action: 'send' },
+    { resource: 'admin', action: 'all' }
+  ]),
+  asyncHandler(async (req: Request, res: Response) => {
+    const programId = requireParam(req.params.programId, "ID de programme")
+    
+    const { sendOnAirAlert } = await import('./alerts/index.js')
+    const success = await sendOnAirAlert(programId)
+    
+    if (success) {
+      res.json({ 
+        ok: true, 
+        message: 'Alerte ON AIR envoyée avec succès',
+        programId 
+      })
+    } else {
+      res.status(500).json({ error: 'Erreur lors de l\'envoi de l\'alerte ON AIR' })
+    }
+  })
+)
+
+/**
+ * POST /api/v3/alerts/anomaly/:programId
+ * Envoie une alerte d'anomalie pour un programme
+ * Requiert: ADMIN ou DIRECTION
+ */
+router.post('/alerts/anomaly/:programId',
+  generalLimiter,
+  ensureAuth,
+  requireAnyPermission([
+    { resource: 'alert', action: 'send' },
+    { resource: 'admin', action: 'all' }
+  ]),
+  asyncHandler(async (req: Request, res: Response) => {
+    const programId = requireParam(req.params.programId, "ID de programme")
+    const { type, expectedTime, actualTime } = req.body
+    
+    if (!type || !['NOT_STARTED', 'DELAYED', 'OVERRUN', 'SKIPPED', 'MANUAL_OVERRIDE'].includes(type)) {
+      return res.status(400).json({ error: 'type invalide (NOT_STARTED, DELAYED, OVERRUN, SKIPPED, MANUAL_OVERRIDE)' })
+    }
+    
+    const { sendAnomalyAlert } = await import('./alerts/index.js')
+    const success = await sendAnomalyAlert(programId, type, expectedTime, actualTime)
+    
+    if (success) {
+      res.json({ 
+        ok: true, 
+        message: 'Alerte d\'anomalie envoyée avec succès',
+        programId,
+        type 
+      })
+    } else {
+      res.status(500).json({ error: 'Erreur lors de l\'envoi de l\'alerte d\'anomalie' })
+    }
+  })
+)
+
+/**
+ * POST /api/v3/alerts/end-of-service
+ * Envoie le rapport de fin de service
+ * Requiert: ADMIN ou DIRECTION
+ */
+router.post('/alerts/end-of-service',
+  generalLimiter,
+  ensureAuth,
+  requireAnyPermission([
+    { resource: 'alert', action: 'send' },
+    { resource: 'admin', action: 'all' }
+  ]),
+  asyncHandler(async (req: Request, res: Response) => {
+    const { gridId, date } = req.body
+    
+    if (!gridId) {
+      return res.status(400).json({ error: 'gridId requis' })
+    }
+    
+    const reportDate = date ? new Date(date) : new Date()
+    const { sendEndOfServiceReport } = await import('./alerts/index.js')
+    const success = await sendEndOfServiceReport(gridId, reportDate)
+    
+    if (success) {
+      res.json({ 
+        ok: true, 
+        message: 'Rapport de fin de service envoyé avec succès',
+        gridId,
+        date: reportDate.toISOString()
+      })
+    } else {
+      res.status(500).json({ error: 'Erreur lors de l\'envoi du rapport' })
+    }
+  })
+)
+
+/**
+ * GET /api/v3/alerts/config
+ * Récupère la configuration des alertes (sans secrets)
+ * Requiert: ADMIN
+ */
+router.get('/alerts/config',
+  generalLimiter,
+  ensureAuth,
+  requirePermission('admin', 'read'),
+  asyncHandler(async (req: Request, res: Response) => {
+    const { loadAlertConfig } = await import('./alerts/config.js')
+    const config = loadAlertConfig()
+    
+    // Ne pas exposer les secrets
+    res.json({
+      telegram: {
+        enabled: config.telegram.enabled,
+        chatIdConfigured: !!config.telegram.chatId,
+        botTokenConfigured: !!config.telegram.botToken,
+      },
+      email: {
+        enabled: config.email.enabled,
+        smtpHost: config.email.smtpHost,
+        smtpPort: config.email.smtpPort,
+        fromEmail: config.email.fromEmail,
+        toEmailsCount: config.email.toEmails.length,
+      },
+      schedules: config.schedules,
+      preparationAlerts: config.preparationAlerts,
+    })
+  })
+)
+
+// ============================================
+// ENDPOINTS TEMPLATES RAMADAN
+// ============================================
+
+/**
+ * GET /api/v3/ramadan/templates
+ * Liste tous les templates Ramadan disponibles
+ */
+router.get('/ramadan/templates',
+  generalLimiter,
+  ensureAuth,
+  requireAnyPermission([
+    { resource: 'grid', action: 'create' },
+    { resource: 'grid', action: 'update' },
+    { resource: 'admin', action: 'all' }
+  ]),
+  asyncHandler(async (req: Request, res: Response) => {
+    const { getAllTemplates } = await import('./ramadan/templates.js')
+    const templates = getAllTemplates()
+    
+    // Formater pour l'API (sans les programmes complets)
+    const templatesList = templates.map(t => ({
+      id: t.id,
+      name: t.name,
+      type: t.type,
+      description: t.description,
+      programsCount: t.programs.length,
+      metadata: t.metadata,
+    }))
+    
+    res.json(templatesList)
+  })
+)
+
+/**
+ * GET /api/v3/ramadan/templates/:type
+ * Récupère un template spécifique avec ses programmes
+ */
+router.get('/ramadan/templates/:type',
+  generalLimiter,
+  ensureAuth,
+  requireAnyPermission([
+    { resource: 'grid', action: 'create' },
+    { resource: 'grid', action: 'update' },
+    { resource: 'admin', action: 'all' }
+  ]),
+  asyncHandler(async (req: Request, res: Response) => {
+    const { RamadanTemplateType } = await import('./ramadan/types.js')
+    const { getTemplate } = await import('./ramadan/templates.js')
+    
+    const type = req.params.type as any
+    
+    if (!Object.values(RamadanTemplateType).includes(type)) {
+      return res.status(400).json({ error: 'Type de template invalide' })
+    }
+    
+    const template = getTemplate(type)
+    res.json(template)
+  })
+)
+
+/**
+ * POST /api/v3/ramadan/apply
+ * Applique un template Ramadan à une grille
+ */
+router.post('/ramadan/apply',
+  generalLimiter,
+  ensureAuth,
+  requireAnyPermission([
+    { resource: 'grid', action: 'update' },
+    { resource: 'admin', action: 'all' }
+  ]),
+  asyncHandler(async (req: Request, res: Response) => {
+    const { RamadanTemplateType } = await import('./ramadan/types.js')
+    const { applyRamadanTemplate, applyRamadanTemplatesByWeek } = await import('./ramadan/apply.js')
+    
+    const { gridId, templateType, startDate, endDate, overwriteExisting, applyToWeek } = req.body
+    
+    if (!gridId) {
+      return res.status(400).json({ error: 'gridId requis' })
+    }
+    
+    const userId = (req as any).user?.id
+    if (!userId) {
+      return res.status(401).json({ error: 'Utilisateur non authentifié' })
+    }
+    
+    if (applyToWeek) {
+      // Appliquer les templates pour toute la semaine
+      const results = await applyRamadanTemplatesByWeek(
+        gridId,
+        new Date(startDate || Date.now()),
+        new Date(endDate || Date.now()),
+        userId,
+        overwriteExisting || false
+      )
+      
+      res.json({
+        success: results.every(r => r.success),
+        results,
+        summary: {
+          totalProgramsCreated: results.reduce((sum, r) => sum + r.programsCreated, 0),
+          totalProgramsSkipped: results.reduce((sum, r) => sum + r.programsSkipped, 0),
+          totalErrors: results.reduce((sum, r) => sum + r.errors.length, 0),
+        },
+      })
+    } else {
+      // Appliquer un template spécifique
+      if (!templateType || !Object.values(RamadanTemplateType).includes(templateType)) {
+        return res.status(400).json({ error: 'templateType invalide' })
+      }
+      
+      const result = await applyRamadanTemplate({
+        gridId,
+        templateType,
+        startDate: new Date(startDate || Date.now()),
+        endDate: new Date(endDate || Date.now()),
+        userId,
+        overwriteExisting: overwriteExisting || false,
+      })
+      
+      res.json(result)
+    }
+  })
+)
+
+/**
+ * GET /api/v3/grids/:gridId/epg
+ * Génère l'EPG (Electronic Program Guide) au format JSON pour vMix
+ */
+router.get('/grids/:gridId/epg',
+  generalLimiter,
+  ensureAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    const { generateEPG, generateEPGForPeriod } = await import('./lib/epg-generator.js')
+    const gridId = req.params.gridId
+    
+    if (!gridId) {
+      return res.status(400).json({ error: 'gridId requis' })
+    }
+
+    // Paramètres optionnels
+    const { date, startDate, endDate } = req.query
+    
+    try {
+      let epg
+      
+      if (startDate && endDate) {
+        // Générer pour une période
+        epg = await generateEPGForPeriod(
+          gridId,
+          new Date(startDate as string),
+          new Date(endDate as string)
+        )
+      } else if (date) {
+        // Générer pour une date spécifique
+        epg = await generateEPG(gridId, new Date(date as string))
+      } else {
+        // Générer pour aujourd'hui
+        epg = await generateEPG(gridId)
+      }
+      
+      res.json(epg)
+    } catch (error: any) {
+      console.error('Erreur génération EPG:', error)
+      res.status(500).json({ error: error.message || 'Erreur génération EPG' })
+    }
+  })
+)
+
+/**
+ * GET /api/v3/grids/:gridId/epg/download
+ * Télécharge l'EPG au format JSON
+ */
+router.get('/grids/:gridId/epg/download',
+  generalLimiter,
+  ensureAuth,
+  asyncHandler(async (req: Request, res: Response) => {
+    const { generateEPG, generateEPGForPeriod } = await import('./lib/epg-generator.js')
+    const gridId = req.params.gridId
+    
+    if (!gridId) {
+      return res.status(400).json({ error: 'gridId requis' })
+    }
+
+    // Paramètres optionnels
+    const { date, startDate, endDate } = req.query
+    
+    try {
+      let epg
+      
+      if (startDate && endDate) {
+        // Générer pour une période
+        epg = await generateEPGForPeriod(
+          gridId,
+          new Date(startDate as string),
+          new Date(endDate as string)
+        )
+      } else if (date) {
+        // Générer pour une date spécifique
+        epg = await generateEPG(gridId, new Date(date as string))
+      } else {
+        // Générer pour aujourd'hui
+        epg = await generateEPG(gridId)
+      }
+      
+      // Récupérer le nom de la grille pour le nom de fichier
+      const grid = await prisma.grid.findUnique({
+        where: { id: gridId },
+        select: { name: true },
+      })
+      
+      const filename = `epg-${grid?.name || gridId}-${new Date().toISOString().split('T')[0]}.json`
+        .replace(/[^a-z0-9.-]/gi, '-')
+        .toLowerCase()
+      
+      res.setHeader('Content-Type', 'application/json')
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`)
+      res.json(epg)
+    } catch (error: any) {
+      console.error('Erreur génération EPG:', error)
+      res.status(500).json({ error: error.message || 'Erreur génération EPG' })
+    }
+  })
+)
 
 export default router
 

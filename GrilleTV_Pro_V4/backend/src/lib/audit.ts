@@ -82,13 +82,13 @@ export async function logAudit(data: AuditData): Promise<void> {
         entityType: data.entityType,
         entityId: data.entityId,
         action: data.action,
-        userId: data.context?.userId,
-        before: data.before ? JSON.parse(JSON.stringify(data.before)) : null,
-        after: data.after ? JSON.parse(JSON.stringify(data.after)) : null,
-        changes: changes ? JSON.parse(JSON.stringify(changes)) : null,
-        ipAddress: data.context?.ipAddress,
-        userAgent: data.context?.userAgent,
-        metadata: data.context?.metadata ? JSON.parse(JSON.stringify(data.context?.metadata)) : null
+        ...(data.context?.userId && { userId: data.context.userId }),
+        ...(data.before && { before: JSON.parse(JSON.stringify(data.before)) }),
+        ...(data.after && { after: JSON.parse(JSON.stringify(data.after)) }),
+        ...(changes && { changes: JSON.parse(JSON.stringify(changes)) }),
+        ...(data.context?.ipAddress && { ipAddress: data.context.ipAddress }),
+        ...(data.context?.userAgent && { userAgent: data.context.userAgent }),
+        ...(data.context?.metadata && { metadata: JSON.parse(JSON.stringify(data.context.metadata)) })
       }
     })
   } catch (error) {
@@ -102,10 +102,7 @@ export async function logAudit(data: AuditData): Promise<void> {
  * Extrait le contexte depuis une requête Express
  */
 export function getAuditContext(req: Request): AuditContext {
-  return {
-    userId: (req as any).user?.id,
-    ipAddress: req.ip || req.socket.remoteAddress || undefined,
-    userAgent: req.get('user-agent') || undefined,
+  const context: AuditContext = {
     metadata: {
       method: req.method,
       path: req.path,
@@ -113,6 +110,18 @@ export function getAuditContext(req: Request): AuditContext {
       params: req.params
     }
   }
+  if ((req as any).user?.id) {
+    context.userId = (req as any).user.id
+  }
+  const ipAddress = req.ip || req.socket.remoteAddress
+  if (ipAddress) {
+    context.ipAddress = ipAddress
+  }
+  const userAgent = req.get('user-agent')
+  if (userAgent) {
+    context.userAgent = userAgent
+  }
+  return context
 }
 
 // ============================================
@@ -323,8 +332,9 @@ export async function getRecentAuditLogs(
   limit: number = 100,
   entityType?: string
 ) {
+  const whereClause = entityType ? { entityType } : {}
   return prisma.auditLog.findMany({
-    where: entityType ? { entityType } : undefined,
+    ...(Object.keys(whereClause).length > 0 && { where: whereClause }),
     orderBy: {
       createdAt: 'desc'
     },

@@ -134,6 +134,15 @@ export async function notifyTelegram(event, data) {
 
   try {
     const rules = await getNotificationRules();
+    // S'assurer que rules est un tableau
+    if (!Array.isArray(rules)) {
+      console.warn('[Telegram] getNotificationRules() n\'a pas retourné un tableau, utilisation d\'un tableau vide');
+      const message = formatMessage(event, data);
+      if (TELEGRAM_DEFAULT_CHAT_ID) {
+        await sendTelegramMessage(TELEGRAM_DEFAULT_CHAT_ID, message);
+      }
+      return;
+    }
     const activeRules = rules.filter(
       (r) => r.enabled && ((r.eventType || r.event) === event || (r.eventType || r.event) === '*')
     );

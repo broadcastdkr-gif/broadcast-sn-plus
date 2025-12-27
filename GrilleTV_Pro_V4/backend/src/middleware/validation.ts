@@ -6,7 +6,7 @@
 
 import { body, param, query, validationResult } from 'express-validator'
 import type { Request, Response, NextFunction } from 'express'
-import { ValidationError } from '../lib/errors'
+import { ValidationError } from '../lib/errors.js'
 
 /**
  * Middleware pour gérer les erreurs de validation

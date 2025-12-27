@@ -19,6 +19,7 @@ import { corsMiddleware } from './middleware/cors.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { initializePermissions } from './lib/rbac.js';
 import prisma from './lib/prisma.js';
+import { initAlertSystem } from './alerts/alert-service.js';
 dotenv.config();
 const app = express();
 // Obtenir le chemin du répertoire actuel
@@ -36,6 +37,7 @@ app.use(morgan('dev'));
 app.use(corsMiddleware);
 // Rate limiting global
 app.use('/api', generalLimiter);
+app.use('/grille/api', generalLimiter); // Support du base path /grille/
 // Health check
 app.get('/api/health', (req, res) => {
     res.json({
@@ -45,16 +47,26 @@ app.get('/api/health', (req, res) => {
         version: '4.0.0'
     });
 });
-// Routes API
+app.get('/grille/api/health', (req, res) => {
+    res.json({
+        ok: true,
+        ts: Date.now(),
+        database: 'connected',
+        version: '4.0.0'
+    });
+});
+// Routes API (support des deux chemins pour compatibilité)
 app.use('/api', api); // API V2 (compatibilité)
 app.use('/api/v3', apiV3Prisma); // API V3 avec Prisma
+app.use('/grille/api', api); // API V2 avec base path /grille/
+app.use('/grille/api/v3', apiV3Prisma); // API V3 avec base path /grille/
 // Servir les fichiers statiques du frontend (après les routes API)
 const frontendDistPath = path.join(__dirname, '../../frontend/dist');
 app.use(express.static(frontendDistPath));
 // Pour toutes les routes non-API, servir index.html (SPA)
 app.get('*', (req, res, next) => {
     // Ne pas intercepter les routes API
-    if (req.path.startsWith('/api')) {
+    if (req.path.startsWith('/api') || req.path.startsWith('/grille/api')) {
         return next();
     }
     // Servir index.html pour le routing côté client
@@ -74,6 +86,15 @@ async function initialize() {
             console.log('🔐 Initialisation des permissions RBAC...');
             await initializePermissions();
             console.log('✅ Permissions RBAC initialisées');
+        }
+        // Initialiser le système d'alertes broadcast
+        try {
+            initAlertSystem();
+            console.log('✅ Système d\'alertes broadcast initialisé');
+        }
+        catch (error) {
+            console.error('⚠️ Erreur initialisation alertes:', error.message);
+            // Ne pas bloquer le démarrage si les alertes échouent
         }
         const port = process.env.PORT || 4000;
         app.listen(port, () => {

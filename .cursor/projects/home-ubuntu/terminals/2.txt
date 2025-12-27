@@ -1,0 +1,35 @@
+---
+pid: -1
+cwd: /home/ubuntu
+active_command: cd /home/ubuntu/GrilleTV_Pro_V4/backend && npm run dev
+---
+✅ Connexion PostgreSQL établie
+prisma:query SELECT COUNT(*) FROM (SELECT "public"."permissions"."id" FROM "public"."permissions" WHERE 1=1 OFFSET $1) AS "sub"
+[2025-12-27T03:09:37.383Z] [INFO] Initialisation du système d'alertes broadcast
+[2025-12-27T03:09:37.432Z] [INFO] Programme matin planifié {"time":"04:30"}
+[2025-12-27T03:09:37.438Z] [INFO] Programme soir planifié {"time":"13:30"}
+[2025-12-27T03:09:37.442Z] [INFO] Vérifications automatiques activées {"interval":"toutes les minutes"}
+[2025-12-27T03:09:37.447Z] [INFO] Rapport fin de service planifié {"time":"23:59"}
+[2025-12-27T03:09:37.448Z] [INFO] Système d'alertes initialisé avec succès (s'adapte aux grilles actives)
+✅ Système d'alertes broadcast initialisé
+node:events:497
+      throw er; // Unhandled 'error' event
+      ^
+
+Error: listen EADDRINUSE: address already in use :::4000
+    at Server.setupListenHandle [as _listen2] (node:net:1940:16)
+    at listenInCluster (node:net:1997:12)
+    at Server.listen (node:net:2102:7)
+    at Function.listen (/home/ubuntu/GrilleTV_Pro_V4/backend/node_modules/express/lib/application.js:635:24)
+    at initialize (/home/ubuntu/GrilleTV_Pro_V4/backend/src/server.ts:118:9)
+Emitted 'error' event on Server instance at:
+    at emitErrorNT (node:net:1976:8)
+    at process.processTicksAndRejections (node:internal/process/task_queues:90:21) {
+  code: 'EADDRINUSE',
+  errno: -98,
+  syscall: 'listen',
+  address: '::',
+  port: 4000
+}
+
+Node.js v22.21.1

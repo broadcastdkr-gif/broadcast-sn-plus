@@ -99,8 +99,8 @@ export default {
             text: 'var(--status-ready-text)',
           },
           onair: {
-            bg: 'var(--status-onair-bg)',
-            text: 'var(--status-onair-text)',
+            bg: 'var(--onair-red)',
+            text: 'var(--text-primary-broadcast)',
           },
           done: {
             bg: 'var(--status-done-bg)',
@@ -111,6 +111,14 @@ export default {
             text: 'var(--status-canceled-text)',
           },
         },
+        // Couleurs broadcast
+        'onair-red': '#E10600',
+        'warning-orange': '#FF9F1C',
+        'success-green': '#2ECC71',
+        'bg-main': '#0B1220',
+        'bg-surface': '#111A2E',
+        'bg-elevated': '#16213A',
+        'border-subtle': '#1F2A44',
       },
       backgroundColor: {
         bg: 'var(--bg)',
@@ -143,6 +151,7 @@ export default {
       },
       fontFamily: {
         sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+        mono: ['JetBrains Mono', 'Roboto Mono', 'Courier New', 'monospace'],
       },
       container: { center: true, padding: '1rem' },
       borderRadius: { '2xl': '1rem' },

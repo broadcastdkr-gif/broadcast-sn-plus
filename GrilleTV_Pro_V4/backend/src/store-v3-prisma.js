@@ -4,7 +4,7 @@
  * Utilise PostgreSQL comme source de vérité via Prisma
  * Compatible avec l'API existante
  */
-import prisma from './lib/prisma';
+import prisma from './lib/prisma.js';
 import { Prisma } from '@prisma/client';
 // ============================================
 // GRIDS
@@ -92,8 +92,9 @@ export async function deleteGrid(id) {
 // PROGRAMS
 // ============================================
 export async function getPrograms(gridId = null) {
+    const whereClause = gridId ? { gridId } : {};
     return prisma.program.findMany({
-        where: gridId ? { gridId } : undefined,
+        ...(Object.keys(whereClause).length > 0 && { where: whereClause }),
         orderBy: [
             { startTime: 'asc' },
             { createdAt: 'asc' }
@@ -148,8 +149,8 @@ export async function saveProgram(program) {
         }).filter((d) => d >= 0 && d <= 6);
     }
     // Mapper opStatus de la validation backend vers les valeurs Prisma
-    // Prisma accepte : DRAFT, READY, AIRED, CANCELLED
-    // Validation accepte : PLANNED, CONFIRMED, IN_PRODUCTION, READY, ON_AIR, DONE, CANCELED
+    // Prisma accepte : DRAFT, READY, AIRED, CANCELLED, DELAYED, OVERRUN, SKIPPED, MANUAL_OVERRIDE
+    // Validation accepte : PLANNED, CONFIRMED, IN_PRODUCTION, READY, ON_AIR, DONE, CANCELED, DELAYED, OVERRUN, SKIPPED, MANUAL_OVERRIDE
     const mapOpStatus = (status) => {
         if (!status)
             return 'DRAFT';
@@ -161,6 +162,14 @@ export async function saveProgram(program) {
             return 'AIRED';
         if (upper === 'CANCELLED' || upper === 'CANCELED')
             return 'CANCELLED';
+        if (upper === 'DELAYED')
+            return 'DELAYED';
+        if (upper === 'OVERRUN')
+            return 'OVERRUN';
+        if (upper === 'SKIPPED')
+            return 'SKIPPED';
+        if (upper === 'MANUAL_OVERRIDE')
+            return 'MANUAL_OVERRIDE';
         // Par défaut : DRAFT (pour PLANNED, etc.)
         return 'DRAFT';
     };
@@ -201,26 +210,49 @@ export async function saveProgram(program) {
             delete updateData[key];
         }
     });
+    console.error('[STORE] 🔍 Vérification programme existant:', program.id);
     const existing = await prisma.program.findUnique({ where: { id: program.id } });
     if (existing) {
+        console.error('[STORE] 🔄 Mise à jour programme existant:', program.id);
         return prisma.program.update({
             where: { id: program.id },
             data: updateData
         });
     }
     else {
-        return prisma.program.create({
-            data: {
-                id: program.id,
-                ...updateData,
-                grid: {
-                    connect: { id: program.gridId }
-                },
-                creator: {
-                    connect: { id: program.createdBy }
+        console.error('[STORE] ➕ Création nouveau programme:', JSON.stringify({
+            id: program.id,
+            title: updateData.title,
+            gridId: program.gridId,
+            createdBy: program.createdBy,
+            startTime: updateData.startTime,
+            endTime: updateData.endTime,
+            days: updateData.days
+        }));
+        try {
+            const created = await prisma.program.create({
+                data: {
+                    id: program.id,
+                    ...updateData,
+                    grid: {
+                        connect: { id: program.gridId }
+                    },
+                    creator: {
+                        connect: { id: program.createdBy }
+                    }
                 }
-            }
-        });
+            });
+            console.error('[STORE] ✅ Programme créé avec succès dans Prisma:', created.id);
+            return created;
+        }
+        catch (error) {
+            console.error('[STORE] ❌ Erreur Prisma lors de la création:', JSON.stringify({
+                message: error.message,
+                code: error.code,
+                meta: error.meta
+            }));
+            throw error;
+        }
     }
 }
 export async function deleteProgram(id) {
@@ -232,31 +264,18 @@ export async function deleteProgram(id) {
 // INCIDENTS
 // ============================================
 export async function getIncidents(gridId = null) {
+    const whereClause = gridId ? { gridId } : {};
     return prisma.incident.findMany({
-        where: gridId ? { gridId } : undefined,
-        orderBy: { occurredAt: 'desc' },
-        include: {
-            creator: {
-                select: {
-                    id: true,
-                    email: true,
-                    displayName: true
-                }
-            }
-        }
+        ...(Object.keys(whereClause).length > 0 && { where: whereClause }),
+        orderBy: { createdAt: 'desc' }
     });
 }
 export async function saveIncident(incident) {
     const updateData = {
         title: incident.title,
         description: incident.description,
-        severity: (incident.severity?.toUpperCase() || 'MINOR'),
-        status: (incident.status?.toUpperCase() || 'OPEN'),
-        occurredAt: new Date(incident.occurredAt || incident.time || new Date()),
+        severity: incident.severity || null,
     };
-    if (incident.resolvedAt !== undefined) {
-        updateData.resolvedAt = incident.resolvedAt ? new Date(incident.resolvedAt) : null;
-    }
     if (incident.programId !== undefined) {
         updateData.programId = incident.programId || null;
     }
@@ -272,12 +291,7 @@ export async function saveIncident(incident) {
             data: {
                 id: incident.id,
                 ...updateData,
-                grid: {
-                    connect: { id: incident.gridId }
-                },
-                creator: {
-                    connect: { id: incident.createdBy }
-                }
+                gridId: incident.gridId
             }
         });
     }
@@ -291,18 +305,10 @@ export async function deleteIncident(id) {
 // DEVIATIONS
 // ============================================
 export async function getDeviations(gridId = null) {
+    const whereClause = gridId ? { gridId } : {};
     return prisma.deviation.findMany({
-        where: gridId ? { gridId } : undefined,
-        orderBy: { createdAt: 'desc' },
-        include: {
-            creator: {
-                select: {
-                    id: true,
-                    email: true,
-                    displayName: true
-                }
-            }
-        }
+        ...(Object.keys(whereClause).length > 0 && { where: whereClause }),
+        orderBy: { createdAt: 'desc' }
     });
 }
 export async function saveDeviation(deviation) {
@@ -330,12 +336,7 @@ export async function saveDeviation(deviation) {
             data: {
                 id: deviation.id,
                 ...updateData,
-                grid: {
-                    connect: { id: deviation.gridId }
-                },
-                creator: {
-                    connect: { id: deviation.createdBy }
-                }
+                gridId: deviation.gridId
             }
         });
     }
@@ -344,8 +345,9 @@ export async function saveDeviation(deviation) {
 // AD LOGS
 // ============================================
 export async function getAdLogs(gridId = null) {
+    const whereClause = gridId ? { gridId } : {};
     return prisma.adLog.findMany({
-        where: gridId ? { gridId } : undefined,
+        ...(Object.keys(whereClause).length > 0 && { where: whereClause }),
         orderBy: { createdAt: 'asc' }
     });
 }
@@ -378,18 +380,10 @@ export async function saveAdLog(adLog) {
 // SHIFT LOGS
 // ============================================
 export async function getShiftLogs(gridId = null) {
+    const whereClause = gridId ? { gridId } : {};
     return prisma.shiftLog.findMany({
-        where: gridId ? { gridId } : undefined,
-        orderBy: { shiftDate: 'desc' },
-        include: {
-            creator: {
-                select: {
-                    id: true,
-                    email: true,
-                    displayName: true
-                }
-            }
-        }
+        ...(Object.keys(whereClause).length > 0 && { where: whereClause }),
+        orderBy: { createdAt: 'desc' }
     });
 }
 export async function saveShiftLog(shiftLog) {
@@ -428,9 +422,17 @@ export async function saveShiftLog(shiftLog) {
 // NOTIFICATION RULES
 // ============================================
 export async function getNotificationRules() {
-    return prisma.notificationRule.findMany({
-        orderBy: { createdAt: 'desc' }
-    });
+    try {
+        // @ts-ignore - notificationRule model may not exist in schema
+        const rules = await prisma.notificationRule?.findMany({
+            orderBy: { createdAt: 'desc' }
+        });
+        return rules || [];
+    }
+    catch (error) {
+        // Si le modèle n'existe pas ou erreur, retourner un tableau vide
+        return [];
+    }
 }
 export async function saveNotificationRule(rule) {
     const updateData = {
@@ -442,15 +444,18 @@ export async function saveNotificationRule(rule) {
     if (rule.lastSentAt !== undefined) {
         updateData.lastSentAt = rule.lastSentAt ? new Date(rule.lastSentAt) : null;
     }
-    const existing = await prisma.notificationRule.findUnique({ where: { id: rule.id } });
+    // @ts-ignore - notificationRule model may not exist in schema
+    const existing = await prisma.notificationRule?.findUnique({ where: { id: rule.id } });
     if (existing) {
-        return prisma.notificationRule.update({
+        // @ts-ignore
+        return prisma.notificationRule?.update({
             where: { id: rule.id },
             data: updateData
         });
     }
     else {
-        return prisma.notificationRule.create({
+        // @ts-ignore
+        return prisma.notificationRule?.create({
             data: {
                 id: rule.id,
                 ...updateData
@@ -459,7 +464,8 @@ export async function saveNotificationRule(rule) {
     }
 }
 export async function deleteNotificationRule(id) {
-    return prisma.notificationRule.delete({
+    // @ts-ignore - notificationRule model may not exist in schema
+    return prisma.notificationRule?.delete({
         where: { id }
     });
 }

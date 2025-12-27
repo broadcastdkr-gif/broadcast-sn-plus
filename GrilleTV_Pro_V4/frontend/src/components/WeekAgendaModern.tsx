@@ -22,8 +22,10 @@ interface Program {
   typeDiffusion?: string
   description?: string
   days: string[]
-  opStatus?: "PLANNED" | "CONFIRMED" | "IN_PRODUCTION" | "READY" | "ON_AIR" | "DONE" | "CANCELED"
+  opStatus?: "PLANNED" | "CONFIRMED" | "IN_PRODUCTION" | "READY" | "ON_AIR" | "DONE" | "CANCELED" | "DELAYED" | "OVERRUN" | "SKIPPED" | "MANUAL_OVERRIDE"
   gridId?: string
+  updatedAt?: string
+  lastModifiedAt?: string
 }
 
 interface ConflictInfo {
@@ -70,6 +72,28 @@ const ensureSet = (ids?: Set<string> | string[]) => {
   return new Set<string>()
 }
 
+/**
+ * Extrait les flags Ramadan depuis la description
+ */
+function extractRamadanFlags(description?: string): any {
+  if (!description || typeof description !== 'string') return null
+  const match = description.match(/\[RAMADAN_FLAGS\]([\s\S]*?)\[\/RAMADAN_FLAGS\]/)
+  if (!match) return null
+  try {
+    return JSON.parse(match[1])
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Vérifie si un programme est Ramadan
+ */
+function isRamadanProgram(program: Program): boolean {
+  const flags = extractRamadanFlags(program.description)
+  return flags?.isRamadan === true
+}
+
 // Configuration élégante des statuts avec style broadcast - utilisant les variables CSS cohérentes
 const STATUS_CONFIG = {
   PLANNED: { 
@@ -113,6 +137,30 @@ const STATUS_CONFIG = {
     color: "status-canceled border line-through",
     icon: XCircle,
     broadcastColor: "#dc2626"
+  },
+  DELAYED: {
+    label: "En retard",
+    color: "status-delayed border",
+    icon: AlertCircle,
+    broadcastColor: "#f59e0b" // amber-500
+  },
+  OVERRUN: {
+    label: "Dépassement",
+    color: "status-overrun border",
+    icon: AlertCircle,
+    broadcastColor: "#ef4444" // red-500
+  },
+  SKIPPED: {
+    label: "Sauté",
+    color: "status-skipped border line-through",
+    icon: XCircle,
+    broadcastColor: "#6b7280" // gray-500
+  },
+  MANUAL_OVERRIDE: {
+    label: "Override manuel",
+    color: "status-override border",
+    icon: Settings,
+    broadcastColor: "#8b5cf6" // violet-500
   },
 } as const
 
@@ -246,6 +294,21 @@ const WeekAgendaModern: React.FC<WeekAgendaModernProps> = ({
     const todayName = dayMap[today]
     return weekDays.indexOf(todayName)
   }, [weekDays])
+
+  // Calculer les dates pour chaque jour de la semaine
+  const getDateForDay = useCallback((dayName: string): number => {
+    const days = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi']
+    const today = new Date()
+    const todayDayIndex = today.getDay()
+    const targetDayIndex = days.indexOf(dayName)
+    
+    // Calculer le décalage en jours
+    const offset = targetDayIndex - todayDayIndex
+    const targetDate = new Date(today)
+    targetDate.setDate(today.getDate() + offset)
+    
+    return targetDate.getDate()
+  }, [])
   
   // Fonctions de zoom
   const handleZoomIn = useCallback(() => {
@@ -402,7 +465,15 @@ const WeekAgendaModern: React.FC<WeekAgendaModernProps> = ({
         break
     }
 
-    if (currentStatus !== 'CANCELED' && currentStatus !== 'DONE') {
+    // Actions spéciales broadcast (disponibles pour tous les statuts sauf terminé/annulé)
+    if (currentStatus !== 'CANCELED' && currentStatus !== 'DONE' && currentStatus !== 'SKIPPED') {
+      // Actions broadcast uniquement pour ADMIN et PRODUCTION
+      if (userRole === 'ADMIN' || userRole === 'PRODUCTION') {
+        actions.push({ status: 'DELAYED', label: 'En retard', icon: <AlertCircle className="w-3 h-3" /> })
+        actions.push({ status: 'OVERRUN', label: 'Dépassement', icon: <AlertCircle className="w-3 h-3" /> })
+        actions.push({ status: 'SKIPPED', label: 'Sauter', icon: <XCircle className="w-3 h-3" /> })
+        actions.push({ status: 'MANUAL_OVERRIDE', label: 'Override', icon: <Settings className="w-3 h-3" /> })
+      }
       actions.push({ status: 'CANCELED', label: 'Annuler', icon: <XCircle className="w-3 h-3" /> })
     }
 
@@ -649,10 +720,16 @@ const WeekAgendaModern: React.FC<WeekAgendaModernProps> = ({
     if (finalRowSpan <= 0) return null
     
     // Calcul de la progression si en cours (utiliser les valeurs ajustées)
-    const isOnAir = status === "ON_AIR"
+    // Vérifier si le statut est ON_AIR (peut être "ON_AIR" ou "AIRED" selon le backend)
+    const isOnAir = status === "ON_AIR" || (status as string) === "AIRED"
     const progress = isOnAir && currentTime >= adjustedStartMin && currentTime <= adjustedEndMin
       ? ((currentTime - adjustedStartMin) / adjustedDuration) * 100
       : null
+    
+    // Déterminer si le programme est passé, en cours, ou futur
+    const isPast = isToday && currentTime > adjustedEndMin
+    const isFuture = isToday && currentTime < adjustedStartMin
+    const isCurrentlyOnAir = isToday && currentTime >= adjustedStartMin && currentTime <= adjustedEndMin && isOnAir
 
     // Calculer les styles de position horizontale
     // Utiliser des marges pour éviter les superpositions et rester dans la colonne
@@ -673,35 +750,49 @@ const WeekAgendaModern: React.FC<WeekAgendaModernProps> = ({
 
     return (
       <div
-        ref={isOnAir && isRegieMode() ? onAirProgramRef : null}
+        ref={isCurrentlyOnAir && isRegieMode() ? onAirProgramRef : null}
         className={cn(
           "absolute rounded-xl shadow-md transition-all duration-200",
           "backdrop-blur-sm",
-          "hover:shadow-xl hover:z-30 hover:scale-[1.01] group cursor-pointer",
+          "hover:shadow-xl hover:scale-[1.01] group cursor-pointer",
           "overflow-y-auto overflow-x-hidden flex flex-col",
           isConflict
             ? "border-2 border-red-500 bg-red-50/95 dark:bg-red-950/50 ring-2 ring-red-500/40 animate-pulse"
             : "border-2 border-[var(--card-border)]",
           isToday && !isConflict && "ring-1 ring-amber-400/40",
-          isHovered && "ring-2 ring-blue-400/60 z-30",
-          isSelected && "ring-2 ring-blue-500 z-30 shadow-2xl",
-          isOnAir && "ring-2 ring-red-500 animate-pulse shadow-red-500/20 program-onair",
-          isRegieMode() && isOnAir && "program-onair"
+          isHovered && "ring-2 ring-blue-400/60",
+          isSelected && "ring-2 ring-blue-500 shadow-2xl",
+          // Différenciation visuelle : programmes passés, ON AIR, futurs
+          isPast && !isConflict && "opacity-50 grayscale-[0.3]",
+          isCurrentlyOnAir && "ring-4 ring-[#E10600] animate-pulse shadow-[#E10600]/40 program-onair",
+          isFuture && !isConflict && !isCurrentlyOnAir && "opacity-100",
+          isRegieMode() && isCurrentlyOnAir && "program-onair"
         )}
         style={{
           gridColumn: dayIndex + 2,
           gridRow: `${Math.max(2, rowStart + 2)} / span ${finalRowSpan}`, // Commence à la ligne 2 (après l'en-tête)
           ...horizontalStyle,
+          zIndex: isCurrentlyOnAir ? 30 : 20, // Au-dessus des lignes grises (14-15) et de la ligne NOW (25)
+          position: 'relative', // Nécessaire pour que z-index fonctionne
           borderLeftColor: isConflict 
             ? "#ef4444" 
+            : isCurrentlyOnAir
+            ? "#E10600" // Rouge broadcast pour ON AIR
             : Array.isArray(categoryColor)
             ? `rgb(${categoryColor.join(",")})`
             : categoryColor,
-          borderLeftWidth: "5px",
+          borderLeftWidth: isCurrentlyOnAir ? "6px" : "5px", // Bordure plus épaisse pour ON AIR
           backgroundColor: isConflict 
             ? undefined
+            : isCurrentlyOnAir
+            ? "#E10600" // Fond rouge broadcast pour ON AIR
+            : isPast
+            ? "rgba(148, 163, 184, 0.1)" // Fond gris léger pour programmes passés
             : broadcastConfig.bgColor,
-          borderColor: broadcastConfig.borderColor,
+          borderColor: isCurrentlyOnAir 
+            ? "#FFFFFF" // Bordure blanche pour ON AIR (contraste maximum)
+            : broadcastConfig.borderColor,
+          color: isCurrentlyOnAir ? "#FFFFFF" : undefined, // Texte blanc pour ON AIR
           maxHeight: '100%',
           minHeight: '100%',
         }}
@@ -746,8 +837,8 @@ const WeekAgendaModern: React.FC<WeekAgendaModernProps> = ({
         }}
       >
         {/* Barre de progression ON AIR */}
-        {isOnAir && progress !== null && (
-          <div className="absolute top-0 left-0 right-0 h-1.5 bg-red-500/30 rounded-t-xl overflow-hidden">
+        {isCurrentlyOnAir && progress !== null && (
+          <div className="absolute top-0 left-0 right-0 h-2 bg-red-500/30 rounded-t-xl overflow-hidden z-10">
             <div 
               className="h-full bg-gradient-to-r from-red-500 to-red-600 rounded-t-xl shadow-lg animate-pulse"
               style={{ width: `${progress}%` }}
@@ -766,11 +857,38 @@ const WeekAgendaModern: React.FC<WeekAgendaModernProps> = ({
               "flex items-start gap-1.5 mb-1",
               finalRowSpan < 2 && "flex-col gap-0.5"
             )}>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {(() => {
+                  const flags = extractRamadanFlags(program.description)
+                  if (flags?.isRamadan) {
+                    return (
+                      <span className="text-xs font-bold text-purple-600 bg-purple-100 px-1.5 py-0.5 rounded flex-shrink-0" title="Programme Ramadan">
+                        🌙
+                      </span>
+                    )
+                  }
+                  return null
+                })()}
+                {(() => {
+                  const flags = extractRamadanFlags(program.description)
+                  if (flags?.isCritical) {
+                    return <span className="text-xs text-red-600 flex-shrink-0" title="Programme critique">🔴</span>
+                  }
+                  if (flags?.isEvent) {
+                    return <span className="text-xs text-amber-600 flex-shrink-0" title="Événement">⭐</span>
+                  }
+                  if (flags?.isCommercial) {
+                    return <span className="text-xs text-green-600 flex-shrink-0" title="Commercial">💰</span>
+                  }
+                  return null
+                })()}
+              </div>
               <h4 className={cn(
                 "font-bold leading-snug text-[var(--card-text)] break-words flex-1",
                 finalRowSpan >= 4 ? "text-sm" : finalRowSpan >= 2 ? "text-xs" : "text-[10px]",
                 isConflict && "text-red-900 dark:text-red-200",
-                isOnAir && "text-red-700 dark:text-red-300 font-extrabold",
+                isOnAir && "text-white font-extrabold broadcast-title",
+                isCurrentlyOnAir && "text-white font-extrabold broadcast-title",
                 isRegieMode() && "regie-title"
               )}
               style={{
@@ -797,12 +915,13 @@ const WeekAgendaModern: React.FC<WeekAgendaModernProps> = ({
               <div className={cn(
                 "flex items-center gap-1.5 text-[var(--text-secondary)]",
                 finalRowSpan >= 3 ? "text-[10px]" : "text-[9px]",
-                isRegieMode() && "regie-time"
+                isRegieMode() && "regie-time",
+                "broadcast-time"
               )}>
                 <Clock size={finalRowSpan >= 3 ? 12 : 10} className="text-[var(--muted)] flex-shrink-0" />
                 <span 
-                  className="font-mono font-bold break-words"
-                  style={{ color: 'var(--card-text)' }}
+                  className="broadcast-time font-bold break-words"
+                  style={{ color: isCurrentlyOnAir ? '#FFFFFF' : 'var(--card-text)' }}
                 >
                   {program.start} – {program.end || minutesToLabel(adjustedStartMin + adjustedDuration)}
                 </span>
@@ -832,6 +951,48 @@ const WeekAgendaModern: React.FC<WeekAgendaModernProps> = ({
                 {statusInfo.label}
               </Badge>
             )}
+            {/* Badge "Modifié" UNIQUEMENT sur le programme en cours (ON AIR) - condition très stricte */}
+            {(() => {
+              // Vérification TRÈS stricte : doit être exactement dans la plage horaire actuelle ET avoir le statut ON_AIR
+              // Ne pas afficher si le programme est passé ou futur
+              if (isPast || isFuture) return null
+              
+              // Doit être exactement dans la plage horaire actuelle
+              const isInTimeRange = isToday && 
+                                    currentTime >= adjustedStartMin && 
+                                    currentTime < adjustedEndMin
+              
+              if (!isInTimeRange) return null
+              
+              // Doit avoir le statut ON_AIR ou AIRED
+              const hasOnAirStatus = status === "ON_AIR" || (status as string) === "AIRED"
+              if (!hasOnAirStatus) return null
+              
+              // Vérifier la date de modification
+              const modifiedDate = program.updatedAt || program.lastModifiedAt
+              if (!modifiedDate) return null
+              
+              const modified = new Date(modifiedDate)
+              const now = new Date()
+              const hoursSinceModified = (now.getTime() - modified.getTime()) / (1000 * 60 * 60)
+              
+              // Afficher le badge si modifié dans les dernières 24h
+              if (hoursSinceModified > 24) return null
+              
+              return (
+                <Badge
+                  className={cn(
+                    "font-semibold border border-blue-400/50 bg-blue-500/20 text-blue-400",
+                    finalRowSpan >= 2 ? "text-[10px] px-1.5 py-0.5" : "text-[9px] px-1 py-0.5"
+                  )}
+                  title={`Modifié ${hoursSinceModified < 1 
+                    ? `il y a ${Math.round(hoursSinceModified * 60)} min` 
+                    : `il y a ${Math.round(hoursSinceModified)}h`}`}
+                >
+                  Modifié
+                </Badge>
+              )
+            })()}
             {isConflict && (
               <Badge variant="error" size="sm" className={cn(
                 "animate-pulse font-bold",
@@ -970,6 +1131,7 @@ const WeekAgendaModern: React.FC<WeekAgendaModernProps> = ({
     )
   }
 
+  // Return du composant principal WeekAgendaModern
   return (
     <div className="w-full space-y-4 animate-fade-in week-agenda-container">
       {/* Header style OnTheAir Manager - Design amélioré */}
@@ -1294,29 +1456,32 @@ const WeekAgendaModern: React.FC<WeekAgendaModernProps> = ({
           </div>
         )}
 
-        {/* Conteneur avec en-tête et grille fusionnés - scroll horizontal géré ici, vertical par le navigateur */}
+        {/* Conteneur avec en-tête et grille fusionnés - scroll horizontal et vertical gérés ici */}
         <div 
           ref={gridContainerRef}
+          className="week-agenda-container"
           style={{
             background: 'var(--bg)',
-            overflowX: 'auto',
-            overflowY: 'visible',
+            overflow: 'auto', // Utiliser overflow au lieu de overflowX et overflowY séparément
             width: '100%',
             maxWidth: '100%',
-            position: 'relative'
+            height: 'calc(100vh - 300px)', // Hauteur fixe pour forcer le scroll vertical
+            position: 'relative',
+            isolation: 'isolate' // Crée un nouveau contexte d'empilement pour les sticky
           }}
         >
           {/* Grille unifiée avec en-tête et cellules */}
           <div
-            className="grid gap-0 relative"
+            className="grid gap-0"
             style={{
-              gridTemplateColumns: `80px repeat(${weekDays.length}, ${Math.round(280 * zoomLevel)}px)`,
+              gridTemplateColumns: `80px repeat(${weekDays.length}, 1fr)`,
               gridTemplateRows: `auto repeat(${slotCount}, ${Math.round(40 * zoomLevel)}px)`,
-              width: `${80 + (weekDays.length * Math.round(280 * zoomLevel))}px`,
+              width: '100%',
               minWidth: `${80 + (weekDays.length * Math.round(280 * zoomLevel))}px`,
               flexShrink: 0,
               paddingBottom: '1rem',
-              backgroundColor: 'transparent'
+              backgroundColor: 'transparent',
+              position: 'relative'
             }}
             onClick={(e) => {
               // Si on clique sur la grille (pas sur un programme) et que la surbrillance n'est pas verrouillée, la supprimer
@@ -1338,9 +1503,15 @@ const WeekAgendaModern: React.FC<WeekAgendaModernProps> = ({
                 paddingBottom: '0.75rem',
                 position: 'sticky',
                 top: 0,
-                zIndex: 20
+                left: 0,
+                zIndex: 35, // Z-index le plus élevé pour le coin haut-gauche
+                backgroundColor: 'rgb(15 23 42)', // Fond solide opaque pour dark mode (slate-900)
+                borderRight: '2px solid rgb(51 65 85)', // border-slate-700
+                borderBottom: '2px solid rgb(51 65 85)', // border-slate-700
+                backdropFilter: 'blur(8px)', // Flou d'arrière-plan
+                WebkitBackdropFilter: 'blur(8px)'
               }}
-              className="flex items-center justify-center border-r-2 border-slate-700/50 dark:border-slate-800/50 bg-gradient-to-b from-slate-800/80 to-slate-800/60 dark:from-slate-900/80 dark:to-slate-900/60"
+              className="flex items-center justify-center"
             >
               <div className="flex flex-col items-center gap-0.5 px-2 py-1 rounded-md bg-slate-700/50 dark:bg-slate-800/50 border border-slate-600/50 dark:border-slate-700/50">
                 <Clock className="w-3 h-3 text-slate-300 dark:text-slate-400" />
@@ -1360,6 +1531,7 @@ const WeekAgendaModern: React.FC<WeekAgendaModernProps> = ({
               const isSelected = selectedDay ? day === selectedDay : isToday
               const isHighlighted = highlightedDay === day
               const ref = isSelected ? selectedDayColumnRef : null
+              const dayDate = getDateForDay(day)
               return (
                 <div 
                   key={`header-${day}`}
@@ -1370,28 +1542,36 @@ const WeekAgendaModern: React.FC<WeekAgendaModernProps> = ({
                     boxSizing: 'border-box',
                     position: 'sticky',
                     top: 0,
-                    zIndex: 20,
-                    paddingTop: '1rem',
-                    paddingBottom: '1rem'
+                    zIndex: 28, // Plus élevé que les heures mais moins que le coin
+                    paddingTop: '0.5rem',
+                    paddingBottom: '0.5rem',
+                    backgroundColor: isSelected
+                      ? 'rgb(217 119 6)' // amber-600 pour selected
+                      : isToday
+                      ? 'rgb(220 38 38)' // red-600 pour today
+                      : isHighlighted
+                      ? 'rgb(37 99 235)' // blue-600 pour highlighted
+                      : 'rgb(15 23 42)', // slate-900 par défaut
+                    borderBottom: '2px solid rgb(51 65 85)', // border-slate-700
+                    backdropFilter: 'blur(8px)', // Flou d'arrière-plan pour meilleure lisibilité
+                    WebkitBackdropFilter: 'blur(8px)'
                   }}
                   className={cn(
                     "text-center transition-all duration-200",
-                    "flex flex-col items-center justify-center gap-2",
+                    "flex flex-row items-center justify-center gap-2",
                     "h-full w-full",
-                    "bg-gradient-to-b from-slate-800/80 to-slate-800/60 dark:from-slate-900/80 dark:to-slate-900/60 border-b-2 border-slate-700/50 dark:border-slate-800/50",
                     isSelected
-                      ? "bg-gradient-to-br from-amber-500/40 via-amber-500/30 to-amber-600/40 shadow-2xl ring-2 ring-amber-400/60 dark:ring-amber-500/50 backdrop-blur-sm"
+                      ? "shadow-2xl ring-2 ring-amber-400/60"
                       : isToday
-                      ? "bg-gradient-to-br from-red-500/30 via-red-500/20 to-red-600/30 shadow-xl ring-1 ring-red-400/40 dark:ring-red-500/30 backdrop-blur-sm"
+                      ? "shadow-xl ring-1 ring-red-400/40"
                       : isHighlighted
-                      ? "bg-gradient-to-br from-blue-500/50 via-blue-500/40 to-blue-600/50 shadow-2xl ring-2 ring-blue-400/70 dark:ring-blue-500/60 backdrop-blur-sm scale-[1.02]"
-                      : "bg-slate-700/40 dark:bg-slate-800/40 hover:bg-slate-700/60 dark:hover:bg-slate-800/60"
+                      ? "shadow-2xl ring-2 ring-blue-400/70 scale-[1.02]"
+                      : ""
                   )}
                 >
-                  {/* Nom du jour */}
-                  <div className="flex items-center justify-center gap-2.5">
+                  {/* Jour - en gras */}
                     <h3 className={cn(
-                      "font-bold text-lg leading-tight transition-colors",
+                    "font-extrabold text-sm leading-tight transition-colors",
                       isSelected
                         ? "text-amber-100 dark:text-amber-200 drop-shadow-lg"
                         : isToday 
@@ -1402,27 +1582,24 @@ const WeekAgendaModern: React.FC<WeekAgendaModernProps> = ({
                     )}>
                       {day}
                     </h3>
-                    {isSelected && (
-                      <div className="relative">
-                        <div className="w-3 h-3 rounded-full bg-amber-500 animate-pulse shadow-lg shadow-amber-500/70" />
-                        <div className="absolute inset-0 w-3 h-3 rounded-full bg-amber-400 animate-ping opacity-75" />
-                      </div>
-                    )}
-                    {isToday && !isSelected && !isHighlighted && (
-                      <div className="relative">
-                        <div className="w-2 h-2 rounded-full bg-red-500 animate-pulse shadow-lg shadow-red-500/70" />
-                      </div>
-                    )}
-                    {isHighlighted && !isSelected && (
-                      <div className="relative">
-                        <div className="w-2 h-2 rounded-full bg-blue-500 opacity-70" />
-                      </div>
-                    )}
+                  
+                  {/* Date */}
+                  <div className={cn(
+                    "text-sm font-bold font-mono transition-colors",
+                    isSelected
+                      ? "text-amber-200 dark:text-amber-100 drop-shadow-lg"
+                      : isToday 
+                      ? "text-red-200 dark:text-red-100 drop-shadow-lg"
+                      : isHighlighted
+                      ? "text-blue-200 dark:text-blue-100 drop-shadow-lg"
+                      : "text-slate-300 dark:text-slate-100"
+                  )}>
+                    {dayDate}
                   </div>
                   
-                  {/* Compteur de programmes */}
+                  {/* Compteur de programmes - aligné horizontalement */}
                   <div className={cn(
-                    "flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-colors",
+                    "flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold transition-colors",
                     isSelected
                       ? "bg-amber-500/30 text-amber-100 dark:text-amber-200 border border-amber-400/50"
                       : isToday
@@ -1431,11 +1608,29 @@ const WeekAgendaModern: React.FC<WeekAgendaModernProps> = ({
                       ? "bg-blue-500/30 text-blue-100 dark:text-blue-200 border border-blue-400/50"
                       : "bg-slate-600/50 dark:bg-slate-700/50 text-slate-300 dark:text-slate-400 border border-slate-500/50 dark:border-slate-600/50"
                   )}>
-                    <span className="font-mono text-sm">{count}</span>
-                    <span className="text-[10px] uppercase tracking-wide opacity-80">
-                      {count <= 1 ? 'prog.' : 'progs.'}
+                    <span className="font-mono text-[10px]">{count}</span>
+                    <span className="text-[8px] uppercase tracking-wide opacity-75">
+                      {count <= 1 ? 'prog' : 'progs'}
                     </span>
                   </div>
+                  
+                  {/* Indicateurs visuels */}
+                  {isSelected && (
+                    <div className="relative">
+                      <div className="w-2 h-2 rounded-full bg-amber-500 animate-pulse shadow-lg shadow-amber-500/70" />
+                      <div className="absolute inset-0 w-2 h-2 rounded-full bg-amber-400 animate-ping opacity-75" />
+                    </div>
+                  )}
+                  {isToday && !isSelected && !isHighlighted && (
+                    <div className="relative">
+                      <div className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse shadow-lg shadow-red-500/70" />
+                    </div>
+                  )}
+                  {isHighlighted && !isSelected && (
+                    <div className="relative">
+                      <div className="w-1.5 h-1.5 rounded-full bg-blue-500 opacity-70" />
+                    </div>
+                  )}
                 </div>
               )
             })}
@@ -1460,47 +1655,57 @@ const WeekAgendaModern: React.FC<WeekAgendaModernProps> = ({
                 <React.Fragment key={min}>
                   <div
                     className={cn(
-                      "sticky left-0 z-10 flex items-center justify-center pr-1 pl-1 text-xs font-mono font-bold border-r-2 transition-all duration-200",
+                      "sticky left-0 flex items-center justify-center pr-2 pl-2 font-mono font-bold border-r-2 transition-all duration-200",
                       isHighlighted
-                        ? "bg-gradient-to-r from-blue-100 to-blue-50 dark:from-blue-900/80 dark:to-blue-800/80 border-blue-400 dark:border-blue-500 text-blue-900 dark:text-blue-100 h-full shadow-lg ring-2 ring-blue-400/50 dark:ring-blue-500/50 backdrop-blur-sm scale-[1.02]"
+                        ? "bg-gradient-to-r from-blue-100 to-blue-50 dark:from-blue-900/90 dark:to-blue-800/90 border-blue-400 dark:border-blue-500 text-blue-900 dark:text-blue-100 h-full shadow-lg ring-2 ring-blue-400/50 dark:ring-blue-500/50 backdrop-blur-sm scale-[1.02]"
                         : isFullHour 
-                        ? "bg-gradient-to-r from-slate-100 to-slate-50 dark:from-slate-900 dark:to-slate-800 border-slate-400 dark:border-slate-600 text-slate-900 dark:text-white h-full shadow-sm backdrop-blur-sm" 
+                        ? "bg-gradient-to-r from-slate-100 to-slate-50 dark:from-slate-900/95 dark:to-slate-800/95 border-slate-400 dark:border-slate-600 text-slate-900 dark:text-white h-full shadow-md backdrop-blur-sm" 
                         : isHalfHour
-                        ? "bg-slate-50/80 dark:bg-slate-900/80 border-slate-300 dark:border-slate-700 border-dashed text-slate-600 dark:text-slate-400"
+                        ? "bg-slate-50/90 dark:bg-slate-900/90 border-slate-300 dark:border-slate-700 border-dashed"
                         : isQuarterHour
-                        ? "bg-slate-50/60 dark:bg-slate-900/60 border-slate-300 dark:border-slate-700 border-dotted text-slate-500 dark:text-slate-500"
+                        ? "bg-slate-50/80 dark:bg-slate-900/80 border-slate-300 dark:border-slate-700 border-dotted"
                         : is15MinInterval
-                        ? "bg-slate-50/40 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 border-dotted text-slate-500 dark:text-slate-500"
-                        : "bg-transparent border-slate-200 dark:border-slate-800 text-transparent"
+                        ? "bg-slate-50/70 dark:bg-slate-900/70 border-slate-200 dark:border-slate-800 border-dotted"
+                        : "bg-transparent border-slate-200 dark:border-slate-800"
                     )}
                     style={{ 
                       gridColumn: 1,
-                      gridRow: gridRow
+                      gridRow: gridRow,
+                      position: 'sticky',
+                      left: 0,
+                      zIndex: 20, // Z-index pour la colonne des heures (moins que les headers mais visible)
+                      backgroundColor: isFullHour 
+                        ? 'rgb(248 250 252)' // Fond solide pour light mode
+                        : isHalfHour || isQuarterHour || is15MinInterval
+                        ? 'rgba(248, 250, 252, 0.95)' // Fond plus opaque pour meilleure lisibilité
+                        : 'transparent',
+                      backdropFilter: isFullHour || isHalfHour || isQuarterHour || is15MinInterval ? 'blur(8px)' : 'none',
+                      WebkitBackdropFilter: isFullHour || isHalfHour || isQuarterHour || is15MinInterval ? 'blur(8px)' : 'none'
                     }}
                   >
                     {showLabel && (
                       <span className={cn(
-                        "flex items-center gap-1 px-1 py-0.5 rounded transition-colors",
-                        isFullHour && "bg-white/60 dark:bg-slate-800/60 shadow-sm",
-                        isHighlighted && "bg-blue-200/60 dark:bg-blue-800/60 shadow-md"
+                        "flex items-center gap-1.5 px-2 py-1 rounded-md transition-colors",
+                        isFullHour && "bg-white/90 dark:bg-slate-800/90 shadow-md",
+                        isHighlighted && "bg-blue-200/80 dark:bg-blue-800/80 shadow-lg"
                       )}>
                         {isFullHour && (
                           <Clock className={cn(
-                            "w-3 h-3 transition-colors",
+                            "w-4 h-4 transition-colors",
                             isHighlighted 
-                              ? "text-blue-600 dark:text-blue-300" 
-                              : "text-slate-600 dark:text-slate-400"
+                              ? "text-blue-700 dark:text-blue-200" 
+                              : "text-slate-700 dark:text-slate-200"
                           )} />
                         )}
                         <span className={cn(
                           "font-bold transition-colors",
                           isHighlighted
-                            ? "text-blue-900 dark:text-blue-100 text-xs"
+                            ? "text-blue-900 dark:text-blue-50 text-sm"
                             : isFullHour 
-                            ? "text-slate-900 dark:text-white text-xs" 
+                            ? "text-slate-900 dark:text-slate-50 text-sm font-extrabold" 
                             : isHalfHour || isQuarterHour
-                            ? "text-slate-600 dark:text-slate-400 text-[10px]"
-                            : "text-slate-500 dark:text-slate-500 text-[9px]"
+                            ? "text-slate-700 dark:text-slate-300 text-xs font-semibold"
+                            : "text-slate-600 dark:text-slate-400 text-xs"
                         )}>
                           {hour.toString().padStart(2, "0")}:{String(minutes).padStart(2, "0")}
                         </span>
@@ -1542,9 +1747,122 @@ const WeekAgendaModern: React.FC<WeekAgendaModernProps> = ({
                       </div>
                     )
                   })}
+                  
+                  {/* Séparateurs horaires - Ligne épaisse pour heures pleines, fine pour demi-heures */}
+                  {isFullHour && (
+                    <div
+                      style={{
+                        gridColumn: `1 / ${weekDays.length + 2}`, // S'étend sur toutes les colonnes
+                        gridRow: gridRow,
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        height: '1px',
+                        backgroundColor: '#475569', // slate-600 (plus foncé, moins visible)
+                        opacity: 0.4, // Réduire l'opacité pour moins gêner
+                        zIndex: 15,
+                        pointerEvents: 'none'
+                      }}
+                    />
+                  )}
+                  {isHalfHour && (
+                    <div
+                      style={{
+                        gridColumn: `1 / ${weekDays.length + 2}`, // S'étend sur toutes les colonnes
+                        gridRow: gridRow,
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        height: '1px',
+                        backgroundColor: '#64748B', // slate-500
+                        opacity: 0.3, // Réduire l'opacité pour moins gêner
+                        zIndex: 14,
+                        pointerEvents: 'none',
+                        borderStyle: 'dashed',
+                        borderWidth: '0 0 1px 0'
+                      }}
+                    />
+                  )}
                 </React.Fragment>
               )
             })}
+
+            {/* Ligne "MAINTENANT" - Rouge, uniquement sur le programme en cours */}
+            {(() => {
+              // Trouver le programme actuellement ON AIR
+              const onAirProgram = occurrences.find(({ program, day }) => {
+                const dayIndex = weekDays.indexOf(day)
+                if (dayIndex === -1) return false
+                
+                const isToday = dayIndex === currentDayIndex
+                if (!isToday) return false
+                
+                const startMin = toMinutes(program.start || "00:00")
+                const computedEnd = program.end ? toMinutes(program.end) : startMin + (program.duration || 60)
+                const endMin = Math.max(startMin, computedEnd)
+                
+                const status = program.opStatus ?? "PLANNED"
+                const isOnAir = status === "ON_AIR" || (status as string) === "AIRED"
+                
+                return isOnAir && currentTime >= startMin && currentTime < endMin
+              })
+              
+              if (!onAirProgram || currentTimeRow === null) return null
+              
+              const { program, day } = onAirProgram
+              const dayIndex = weekDays.indexOf(day)
+              if (dayIndex === -1) return null
+              
+              // Calculer la position du programme
+              const startMin = toMinutes(program.start || "00:00")
+              const gridStartMin = startHour * 60
+              const relativeStart = Math.max(startMin, gridStartMin) - gridStartMin
+              const rowStart = Math.floor(relativeStart / SLOT_MINUTES)
+              
+              return (
+                <div
+                  style={{
+                    gridColumn: dayIndex + 2, // Colonne du jour du programme ON AIR
+                    gridRow: currentTimeRow + 2, // Ligne de l'heure actuelle
+                    position: 'absolute',
+                    top: 0,
+                    left: '8px', // Marge gauche pour correspondre au programme
+                    right: '8px', // Marge droite pour correspondre au programme
+                    height: '3px',
+                    backgroundColor: '#EF4444', // red-500
+                    zIndex: 26, // Au-dessus des séparateurs mais en dessous des programmes
+                    pointerEvents: 'none',
+                    boxShadow: '0 0 8px rgba(239, 68, 68, 0.6), 0 0 4px rgba(239, 68, 68, 0.4)',
+                    animation: 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite'
+                  }}
+                  className="animate-pulse"
+                >
+                  {/* Label "MAINTENANT" */}
+                  <div
+                    style={{
+                      position: 'absolute',
+                      left: '50%',
+                      transform: 'translateX(-50%)',
+                      top: '-12px',
+                      backgroundColor: '#EF4444',
+                      color: 'white',
+                      padding: '2px 8px',
+                      borderRadius: '4px',
+                      fontSize: '10px',
+                      fontWeight: 'bold',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.5px',
+                      boxShadow: '0 2px 4px rgba(0, 0, 0, 0.2)',
+                      whiteSpace: 'nowrap'
+                    }}
+                  >
+                    MAINTENANT
+                  </div>
+                </div>
+              )
+            })()}
 
             {/* Programmes */}
             {occurrences.map(({ program, day }, index) => {
@@ -1552,10 +1870,10 @@ const WeekAgendaModern: React.FC<WeekAgendaModernProps> = ({
               // L'index garantit l'unicité même si le même programme apparaît plusieurs fois
               const uniqueKey = `program-${program.id}-${day}-${program.start || '00:00'}-${index}`
               return (
-                <ProgramCard 
-                  key={uniqueKey} 
-                  program={program} 
-                  day={day} 
+                <ProgramCard
+                  key={uniqueKey}
+                  program={program}
+                  day={day}
                 />
               )
             })}

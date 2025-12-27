@@ -48,13 +48,13 @@ export async function logAudit(data) {
                 entityType: data.entityType,
                 entityId: data.entityId,
                 action: data.action,
-                userId: data.context?.userId,
-                before: data.before ? JSON.parse(JSON.stringify(data.before)) : null,
-                after: data.after ? JSON.parse(JSON.stringify(data.after)) : null,
-                changes: changes ? JSON.parse(JSON.stringify(changes)) : null,
-                ipAddress: data.context?.ipAddress,
-                userAgent: data.context?.userAgent,
-                metadata: data.context?.metadata ? JSON.parse(JSON.stringify(data.context?.metadata)) : null
+                ...(data.context?.userId && { userId: data.context.userId }),
+                ...(data.before && { before: JSON.parse(JSON.stringify(data.before)) }),
+                ...(data.after && { after: JSON.parse(JSON.stringify(data.after)) }),
+                ...(changes && { changes: JSON.parse(JSON.stringify(changes)) }),
+                ...(data.context?.ipAddress && { ipAddress: data.context.ipAddress }),
+                ...(data.context?.userAgent && { userAgent: data.context.userAgent }),
+                ...(data.context?.metadata && { metadata: JSON.parse(JSON.stringify(data.context.metadata)) })
             }
         });
     }
@@ -68,10 +68,7 @@ export async function logAudit(data) {
  * Extrait le contexte depuis une requête Express
  */
 export function getAuditContext(req) {
-    return {
-        userId: req.user?.id,
-        ipAddress: req.ip || req.socket.remoteAddress || undefined,
-        userAgent: req.get('user-agent') || undefined,
+    const context = {
         metadata: {
             method: req.method,
             path: req.path,
@@ -79,6 +76,18 @@ export function getAuditContext(req) {
             params: req.params
         }
     };
+    if (req.user?.id) {
+        context.userId = req.user.id;
+    }
+    const ipAddress = req.ip || req.socket.remoteAddress;
+    if (ipAddress) {
+        context.ipAddress = ipAddress;
+    }
+    const userAgent = req.get('user-agent');
+    if (userAgent) {
+        context.userAgent = userAgent;
+    }
+    return context;
 }
 // ============================================
 // HELPERS POUR ACTIONS SPÉCIFIQUES
@@ -224,8 +233,9 @@ export async function getUserAuditLogs(userId, limit = 50) {
  * Récupère les logs d'audit récents
  */
 export async function getRecentAuditLogs(limit = 100, entityType) {
+    const whereClause = entityType ? { entityType } : {};
     return prisma.auditLog.findMany({
-        where: entityType ? { entityType } : undefined,
+        ...(Object.keys(whereClause).length > 0 && { where: whereClause }),
         orderBy: {
             createdAt: 'desc'
         },

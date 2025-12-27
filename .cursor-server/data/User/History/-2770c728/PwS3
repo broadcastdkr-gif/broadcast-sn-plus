@@ -1,0 +1,20 @@
+# Configuration Frontend GrilleTV Pro V4
+# Firebase Configuration
+VITE_FIREBASE_API_KEY=AIzaSyB3H29KwyxSeCfBPPOzZXsrR9CAdo530CY
+VITE_FIREBASE_AUTH_DOMAIN=grilletv-broadcastsnplus.firebaseapp.com
+VITE_FIREBASE_PROJECT_ID=grilletv-broadcastsnplus
+VITE_FIREBASE_STORAGE_BUCKET=grilletv-broadcastsnplus.firebasestorage.app
+VITE_FIREBASE_MESSAGING_SENDER_ID=479964000549
+VITE_FIREBASE_APP_ID=1:479964000549:web:526d1c216451b443016acc
+VITE_FIREBASE_MEASUREMENT_ID=G-QL14D78HZT
+# TELEGRAM
+TELEGRAM_BOT_TOKEN=8503240586:AAGyUXx5swhcysJY-UrGrDObMOPjSpB5iYs
+TELEGRAM_CHAT_ID=2037993135
+SMTP_HOST=...
+# Gmail
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=regietoubatvofficiel@gmail.com
+SMTP_PASSWORD=vdaifigtwxtbuovf 
+EMAIL_FROM=regietoubatvofficiel@gmail.com
+EMAIL_TO=broadcastsn.dkr@gmail.com,toubatvofficiel@gmail.com

@@ -1,0 +1,250 @@
+/**
+ * RegieTimeline - Barre de progression temps réel
+ * 
+ * Affiche la progression du programme en cours avec :
+ * - Calcul basé sur start / end / heure serveur
+ * - Couleurs : Vert (> 2 min) / Orange (< 2 min) / Rouge (dépassement)
+ */
+
+import React, { useEffect, useState } from 'react'
+
+interface RegieTimelineProps {
+  startTime: string // Format "HH:mm"
+  endTime: string // Format "HH:mm"
+  currentTime?: Date // Optionnel, utilise new Date() par défaut
+}
+
+const RegieTimeline: React.FC<RegieTimelineProps> = ({ 
+  startTime, 
+  endTime, 
+  currentTime 
+}) => {
+  const [now, setNow] = useState(currentTime || new Date())
+  const [progress, setProgress] = useState(0)
+  const [timeRemaining, setTimeRemaining] = useState<string>('')
+  const [status, setStatus] = useState<'normal' | 'warning' | 'over'>('normal')
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setNow(new Date())
+    }, 1000)
+    return () => clearInterval(interval)
+  }, [])
+
+  useEffect(() => {
+    const calculateProgress = () => {
+      const [startHour, startMin] = startTime.split(':').map(Number)
+      const [endHour, endMin] = endTime.split(':').map(Number)
+      
+      const startDate = new Date(now)
+      startDate.setHours(startHour, startMin, 0, 0)
+      
+      const endDate = new Date(now)
+      endDate.setHours(endHour, endMin, 0, 0)
+      
+      // Si l'heure de fin est avant l'heure de début, on suppose que c'est le lendemain
+      if (endDate < startDate) {
+        endDate.setDate(endDate.getDate() + 1)
+      }
+
+      const totalDuration = endDate.getTime() - startDate.getTime()
+      const elapsed = now.getTime() - startDate.getTime()
+      const remaining = endDate.getTime() - now.getTime()
+
+      // Calcul du pourcentage de progression
+      let progressPercent = (elapsed / totalDuration) * 100
+      progressPercent = Math.max(0, Math.min(100, progressPercent))
+
+      // Calcul du temps restant
+      const remainingMinutes = Math.floor(remaining / 60000)
+      const remainingSeconds = Math.floor((remaining % 60000) / 1000)
+
+      let timeRemainingStr = ''
+      if (remaining < 0) {
+        // Programme terminé ou dépassé
+        const overMinutes = Math.abs(remainingMinutes)
+        timeRemainingStr = `+${overMinutes}min`
+        setStatus('over')
+      } else if (remainingMinutes < 2) {
+        // Moins de 2 minutes restantes
+        timeRemainingStr = `${remainingMinutes}min ${remainingSeconds}s`
+        setStatus('warning')
+      } else {
+        // Plus de 2 minutes restantes
+        timeRemainingStr = `${remainingMinutes}min`
+        setStatus('normal')
+      }
+
+      setProgress(progressPercent)
+      setTimeRemaining(timeRemainingStr)
+    }
+
+    calculateProgress()
+  }, [startTime, endTime, now])
+
+  const getStatusColor = () => {
+    switch (status) {
+      case 'normal': return '#10B981' // green-500
+      case 'warning': return '#F59E0B' // amber-500
+      case 'over': return '#EF4444' // red-500
+      default: return '#6B7280' // gray-500
+    }
+  }
+
+  // Générer les marqueurs d'heures pour la timeline
+  const generateTimeMarkers = () => {
+    const [startHour, startMin] = startTime.split(':').map(Number)
+    const [endHour, endMin] = endTime.split(':').map(Number)
+    
+    const startMinutes = startHour * 60 + startMin
+    const endMinutes = endHour * 60 + endMin
+    const totalMinutes = endMinutes >= startMinutes 
+      ? endMinutes - startMinutes 
+      : (24 * 60 - startMinutes) + endMinutes
+    
+    const markers: Array<{ time: string; position: number }> = []
+    
+    // Ajouter le marqueur de début
+    markers.push({ time: startTime, position: 0 })
+    
+    // Ajouter des marqueurs toutes les heures ou toutes les 30 minutes si la durée est courte
+    const interval = totalMinutes > 120 ? 60 : 30 // Toutes les heures si > 2h, sinon toutes les 30min
+    
+    let currentMinutes = startMinutes
+    while (currentMinutes < startMinutes + totalMinutes) {
+      currentMinutes += interval
+      if (currentMinutes >= startMinutes + totalMinutes) break
+      
+      const hour = Math.floor((currentMinutes % (24 * 60)) / 60)
+      const min = (currentMinutes % (24 * 60)) % 60
+      const timeStr = `${String(hour).padStart(2, '0')}:${String(min).padStart(2, '0')}`
+      const position = ((currentMinutes - startMinutes) / totalMinutes) * 100
+      
+      markers.push({ time: timeStr, position })
+    }
+    
+    // Ajouter le marqueur de fin
+    markers.push({ time: endTime, position: 100 })
+    
+    return markers
+  }
+
+  const timeMarkers = generateTimeMarkers()
+
+  return (
+    <div style={{ width: '100%', marginTop: '1rem' }}>
+      {/* Barre de progression avec marqueurs d'heures */}
+      <div
+        style={{
+          width: '100%',
+          position: 'relative',
+          marginBottom: '0.5rem'
+        }}
+      >
+        {/* Barre de progression */}
+        <div
+          style={{
+            width: '100%',
+            height: '16px',
+            backgroundColor: '#1E293B',
+            borderRadius: '8px',
+            overflow: 'visible',
+            position: 'relative'
+          }}
+        >
+          <div
+            style={{
+              width: `${progress}%`,
+              height: '100%',
+              backgroundColor: getStatusColor(),
+              transition: 'width 0.5s ease, background-color 0.5s ease',
+              boxShadow: `0 0 10px ${getStatusColor()}`,
+              borderRadius: '8px'
+            }}
+          />
+          
+          {/* Marqueurs d'heures sur la barre */}
+          {timeMarkers.map((marker, index) => (
+            <div
+              key={index}
+              style={{
+                position: 'absolute',
+                left: `${marker.position}%`,
+                top: '100%',
+                marginTop: '4px',
+                transform: 'translateX(-50%)',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center'
+              }}
+            >
+              {/* Ligne verticale */}
+              <div
+                style={{
+                  width: '2px',
+                  height: '8px',
+                  backgroundColor: marker.position === 0 || marker.position === 100 
+                    ? '#FFFFFF' 
+                    : '#64748B',
+                  marginBottom: '2px'
+                }}
+              />
+              {/* Heure */}
+              <div
+                style={{
+                  fontSize: '14px',
+                  fontWeight: 'bold',
+                  color: marker.position === 0 || marker.position === 100 
+                    ? '#FFFFFF' 
+                    : '#94A3B8',
+                  fontFamily: 'monospace',
+                  whiteSpace: 'nowrap',
+                  textShadow: '0 1px 2px rgba(0, 0, 0, 0.8)'
+                }}
+              >
+                {marker.time}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Informations de temps */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginTop: '2rem',
+          padding: '1rem',
+          backgroundColor: 'rgba(30, 41, 59, 0.5)',
+          borderRadius: '8px'
+        }}
+      >
+        <div
+          style={{
+            fontSize: '24px',
+            fontWeight: 'bold',
+            color: '#FFFFFF',
+            fontFamily: 'monospace'
+          }}
+        >
+          {startTime} → {endTime}
+        </div>
+        <div
+          style={{
+            fontSize: '24px',
+            fontWeight: 'bold',
+            color: getStatusColor(),
+            fontFamily: 'monospace'
+          }}
+        >
+          {timeRemaining}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default RegieTimeline
+

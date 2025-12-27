@@ -7,18 +7,56 @@ Ce repository contient les projets principaux de Broadcast SN+ pour la gestion d
 ### 📺 GrilleTV Pro V4
 Application complète de gestion de grille de programmes télévisuels avec interface moderne et synchronisation cloud.
 
-**Documentation**: [GrilleTV_Pro_V4/README.md](./GrilleTV_Pro_V4/README.md)
+**📖 Documentation complète** : [GrilleTV_Pro_V4/README.md](./GrilleTV_Pro_V4/README.md)
+
+**Fonctionnalités principales** :
+- Gestion complète de grilles de programmes TV
+- Mode Régie ON AIR pour régie live
+- Synchronisation Firebase temps réel
+- Export PDF/CSV/JSON
+- Interface moderne avec React + TypeScript
+- Backend Express.js + PostgreSQL + Prisma
 
 ### 🎥 Sunu Live Platform
 Plateforme de streaming professionnelle basée sur MediaMTX, optimisée pour la diffusion TV 24/7.
 
-**Documentation**: [sunu-live-platform/README.md](./sunu-live-platform/README.md)
+**📖 Documentation** : [sunu-live-platform/README.md](./sunu-live-platform/README.md)
 
-## 🛠️ Configuration Git & GitHub
+## 🚀 Démarrage Rapide
 
-Ce repository est configuré avec des outils Git et GitHub pour améliorer la collaboration et la qualité du code.
+### GrilleTV Pro V4
 
-### ✨ Fonctionnalités Configurées
+```bash
+cd GrilleTV_Pro_V4
+
+# Backend
+cd backend && npm install && npm run dev
+
+# Frontend (dans un autre terminal)
+cd frontend && npm install && npm run dev
+```
+
+**Accès** : http://localhost:5173
+
+Pour la documentation complète, consultez [GrilleTV_Pro_V4/README.md](./GrilleTV_Pro_V4/README.md)
+
+### Sunu Live Platform
+
+```bash
+cd sunu-live-platform
+docker-compose up -d
+```
+
+Pour la documentation complète, consultez [sunu-live-platform/README.md](./sunu-live-platform/README.md)
+
+## 📚 Documentation
+
+- **[GrilleTV_Pro_V4/README.md](./GrilleTV_Pro_V4/README.md)** - Documentation complète GrilleTV (installation, API, utilisation, etc.)
+- **[sunu-live-platform/README.md](./sunu-live-platform/README.md)** - Documentation Sunu Live
+- **[CONTRIBUTING.md](./CONTRIBUTING.md)** - Guide de contribution
+- **[GIT_WORKFLOW.md](./GIT_WORKFLOW.md)** - Workflow Git détaillé
+
+## 🔧 Outils GitHub Configurés
 
 - ✅ **Git Initialisé** - Repository Git configuré
 - ✅ **CI/CD Automatique** - GitHub Actions pour tests et déploiement
@@ -27,123 +65,6 @@ Ce repository est configuré avec des outils Git et GitHub pour améliorer la co
 - ✅ **CodeQL** - Analyse de sécurité automatique
 - ✅ **Branch Protection** - Protection des branches principales
 - ✅ **Conventional Commits** - Standards de commit messages
-
-## 🚀 Démarrage Rapide
-
-### 1. Configuration Initiale
-
-```bash
-# Cloner le repository (si sur GitHub)
-git clone https://github.com/votre-org/votre-repo.git
-cd votre-repo
-
-# Ou si vous travaillez localement
-cd /home/ubuntu
-git status
-```
-
-### 2. Première Contribution
-
-```bash
-# 1. Créer une branche pour votre travail
-git checkout -b feature/ma-fonctionnalite
-
-# 2. Faire vos modifications
-# ... éditez les fichiers ...
-
-# 3. Ajouter les fichiers modifiés
-git add .
-
-# 4. Committer avec un message descriptif
-git commit -m "feat: ajout de ma fonctionnalité"
-
-# 5. Pousser vers GitHub
-git push origin feature/ma-fonctionnalite
-
-# 6. Créer une Pull Request sur GitHub
-```
-
-### 3. Workflow Quotidien
-
-```bash
-# Mettre à jour votre branche locale
-git checkout main
-git pull origin main
-
-# Créer une nouvelle branche
-git checkout -b feature/nouvelle-fonctionnalite
-
-# Travailler, committer, pousser
-git add .
-git commit -m "feat: description"
-git push origin feature/nouvelle-fonctionnalite
-```
-
-## 📚 Documentation
-
-- **[CONTRIBUTING.md](./CONTRIBUTING.md)** - Guide complet de contribution
-- **[GIT_WORKFLOW.md](./GIT_WORKFLOW.md)** - Workflow Git détaillé
-- **[GrilleTV_Pro_V4/README.md](./GrilleTV_Pro_V4/README.md)** - Documentation GrilleTV
-- **[sunu-live-platform/README.md](./sunu-live-platform/README.md)** - Documentation Sunu Live
-
-## 🔧 Outils GitHub Configurés
-
-### GitHub Actions
-
-Les workflows CI/CD sont configurés dans `.github/workflows/`:
-
-- **`ci.yml`** - Tests et builds automatiques
-- **`deploy.yml`** - Déploiement automatique
-- **`codeql.yml`** - Analyse de sécurité
-- **`release.yml`** - Création de releases
-- **`branch-protection.yml`** - Vérifications pré-merge
-
-### Templates
-
-- **Issues**: Bug reports, Feature requests, Questions
-- **Pull Requests**: Template structuré avec checklist
-
-### Dependabot
-
-Mises à jour automatiques des dépendances pour:
-- GrilleTV Backend & Frontend
-- Sunu Live API & Admin UI
-- Docker images
-- GitHub Actions
-
-## 🎯 Bonnes Pratiques
-
-### Commits
-
-Suivez les [Conventional Commits](https://www.conventionalcommits.org/):
-
-```bash
-feat(api): ajout endpoint création grille
-fix(ui): correction bug chargement
-docs(readme): mise à jour installation
-```
-
-### Branches
-
-- `main` - Production (protégée)
-- `develop` - Développement
-- `feature/*` - Nouvelles fonctionnalités
-- `bugfix/*` - Corrections de bugs
-- `hotfix/*` - Corrections urgentes
-
-### Pull Requests
-
-1. Titre clair et descriptif
-2. Description détaillée des changements
-3. Référencez les issues liées
-4. Ajoutez des screenshots si changement UI
-5. Vérifiez que tous les tests passent
-
-## 🔐 Sécurité
-
-- **CodeQL** analyse automatiquement le code pour les vulnérabilités
-- **Dependabot** alerte sur les dépendances vulnérables
-- **Secrets** ne doivent jamais être commités (utilisez `.env`)
 
 ## 📊 Statistiques
 

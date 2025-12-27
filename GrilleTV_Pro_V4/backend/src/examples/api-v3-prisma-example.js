@@ -7,10 +7,10 @@
  * - Audit trail automatique
  */
 import express from 'express';
-import prisma from '../lib/prisma';
-import { checkPermission, checkAnyPermission } from '../lib/rbac';
-import { auditCreate, auditUpdate, auditDelete, getAuditContext } from '../lib/audit';
-import { generalLimiter, writeLimiter } from '../middleware/security';
+import prisma from '../lib/prisma.js';
+import { checkPermission, checkAnyPermission } from '../lib/rbac.js';
+import { auditCreate, auditUpdate, auditDelete, getAuditContext } from '../lib/audit.js';
+import { generalLimiter, writeLimiter } from '../middleware/security.js';
 const router = express.Router();
 // ============================================
 // EXEMPLE: CRÉER UN PROGRAMME

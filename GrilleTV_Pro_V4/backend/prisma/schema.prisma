@@ -203,5 +203,9 @@ enum OpStatus {
   READY
   AIRED
   CANCELLED
+  DELAYED      // Programme en retard
+  OVERRUN      // Programme qui dépasse son horaire
+  SKIPPED      // Programme sauté
+  MANUAL_OVERRIDE // Override manuel par la régie
 }
 

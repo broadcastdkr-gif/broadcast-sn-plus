@@ -5,7 +5,7 @@
  * Permet des permissions fines par ressource et action
  */
 
-import { PrismaClient } from '@prisma/client'
+import { PrismaClient, Role } from '@prisma/client'
 import type { Request, Response, NextFunction } from 'express'
 import prisma from './prisma.js'
 
@@ -14,6 +14,11 @@ import prisma from './prisma.js'
 // ============================================
 
 export interface PermissionCheck {
+  resource: string
+  action: string
+}
+
+export interface Permission {
   resource: string
   action: string
 }

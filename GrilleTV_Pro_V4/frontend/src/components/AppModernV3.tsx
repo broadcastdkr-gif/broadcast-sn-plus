@@ -32,10 +32,17 @@ import CoordinationHub from './CoordinationHub'
 import ShiftLogForm from './ShiftLogForm'
 import BroadcastReportView from './BroadcastReportView'
 import SettingsTelegram from './SettingsTelegram'
+import AuditHistoryView from './AuditHistoryView'
 import { useAuth } from '../hooks/useAuth'
 import axios from 'axios'
 import { getApiBaseURL } from '../lib/api'
-import { LayoutDashboard, Grid3x3, MessageSquare, FileText, Settings, LogOut, Calendar, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { LayoutDashboard, Grid3x3, MessageSquare, FileText, Settings, LogOut, Calendar, ChevronLeft, ChevronRight, Plus, History, Moon } from 'lucide-react'
+import RegieOnAirView from './regie/RegieOnAirView'
+import RamadanTemplateSelector from './RamadanTemplateSelector'
+import '../styles/regie.css'
+import { cn } from '../lib/utils'
+import { useDeviceDetection } from '../hooks/useDeviceDetection'
+import MobileAppWrapper from './mobile/MobileAppWrapper'
 
 // Types
 export interface Program {
@@ -50,7 +57,7 @@ export interface Program {
   duration: number
   description?: string
   days: string[]
-  opStatus?: "PLANNED" | "CONFIRMED" | "IN_PRODUCTION" | "READY" | "ON_AIR" | "DONE" | "CANCELED"
+  opStatus?: "PLANNED" | "CONFIRMED" | "IN_PRODUCTION" | "READY" | "ON_AIR" | "DONE" | "CANCELED" | "DELAYED" | "OVERRUN" | "SKIPPED" | "MANUAL_OVERRIDE"
   color?: string
   adsRequired?: boolean
   gridId?: string
@@ -79,11 +86,12 @@ type FreeInfo = Record<string, {
 
 type LegendCategory = { id: string; name: string; color?: string }
 
-type ViewModeV3 = "grids" | "week" | "day" | "dashboard" | "coordination" | "shiftlog" | "report" | "settings"
+type ViewModeV3 = "grids" | "week" | "day" | "dashboard" | "coordination" | "shiftlog" | "report" | "settings" | "audit"
 
 const AppModernV3: React.FC = () => {
   const { user, loading: authLoading, userRole } = useAuth()
   const { mode: uiMode } = useUIModeStore()
+  const device = useDeviceDetection()
 
   /**
    * Helper pour synchroniser Firebase de manière non bloquante (best effort)
@@ -126,6 +134,7 @@ const AppModernV3: React.FC = () => {
   const [showShortcutsHelp, setShowShortcutsHelp] = useState(false)
   const [showShiftLog, setShowShiftLog] = useState(false)
   const [showCreateGridModal, setShowCreateGridModal] = useState(false)
+  const [showRamadanTemplateSelector, setShowRamadanTemplateSelector] = useState(false)
   const [newGridData, setNewGridData] = useState({
     name: '',
     type: 'weekly' as 'weekly' | 'special' | 'ramadan',
@@ -193,7 +202,17 @@ const AppModernV3: React.FC = () => {
   }, [])
 
   // Fonction pour charger les programmes V3
+  // Éviter les chargements multiples simultanés
+  const loadingProgramsRef = React.useRef<Set<string>>(new Set())
+  
   const loadProgramsV3 = React.useCallback(async (gridId: string, showToast: boolean = false) => {
+    // Éviter les chargements multiples pour la même grille
+    if (loadingProgramsRef.current.has(gridId)) {
+      console.log(`⏸️ Chargement déjà en cours pour la grille ${gridId}`)
+      return
+    }
+    
+    loadingProgramsRef.current.add(gridId)
     try {
       const token = localStorage.getItem('token')
       if (!token) {
@@ -259,20 +278,9 @@ const AppModernV3: React.FC = () => {
       console.log(`📥 ${converted.length} programme(s) chargé(s) depuis PostgreSQL`)
       setPrograms(converted)
       
-      // Synchroniser automatiquement tous les programmes vers Firebase après chargement
-      // Cela garantit que tous les programmes existants sont aussi dans Firebase
-      if (converted.length > 0) {
-        console.log('🔄 Synchronisation de tous les programmes vers Firebase...')
-        syncToFirebaseBestEffort(converted).then((result) => {
-          if (result.success) {
-            console.log(`✅ ${result.count || converted.length} programme(s) synchronisé(s) vers Firebase`)
-          } else {
-            console.log(`⚠️ Synchronisation Firebase échouée: ${result.reason}`)
-          }
-        }).catch(() => {
-          // Ignorer les erreurs Firebase - non bloquant
-        })
-      }
+      // NE PAS synchroniser automatiquement vers Firebase ici pour éviter les boucles infinies
+      // La synchronisation vers Firebase doit être faite manuellement via le bouton "Sauvegarder dans le cloud"
+      // ou lors de la création/modification de programmes spécifiques
       
       // Afficher le toast seulement si demandé explicitement
       if (showToast) {
@@ -290,6 +298,9 @@ const AppModernV3: React.FC = () => {
       }
       console.error('Erreur chargement programmes V3:', error)
       toast.error(error.response?.data?.error || 'Erreur lors du chargement des programmes')
+    } finally {
+      // Retirer de la liste des chargements en cours
+      loadingProgramsRef.current.delete(gridId)
     }
   }, [])
 
@@ -357,12 +368,24 @@ const AppModernV3: React.FC = () => {
 
   // Charger les programmes V3 si une grille est sélectionnée
   // Charger même en mode "grids" pour avoir les données prêtes quand l'utilisateur change de vue
+  const lastLoadedGridId = React.useRef<string | null>(null)
+  const lastLoadTime = React.useRef<number>(0)
+  
   useEffect(() => {
-    if (currentGridId) {
-      // Charger les programmes dès qu'une grille est sélectionnée
-      // Afficher le toast seulement si on n'est pas en mode "grids" (pour éviter le spam)
-      loadProgramsV3(currentGridId, viewMode !== "grids")
+    if (!currentGridId) return
+    
+    // Éviter les chargements multiples pour la même grille dans un court délai (debounce)
+    const now = Date.now()
+    if (lastLoadedGridId.current === currentGridId && (now - lastLoadTime.current) < 2000) {
+      return // Ne pas recharger si déjà chargé il y a moins de 2 secondes
     }
+    
+    lastLoadedGridId.current = currentGridId
+    lastLoadTime.current = now
+    
+    // Charger les programmes dès qu'une grille est sélectionnée
+    // Afficher le toast seulement si on n'est pas en mode "grids" (pour éviter le spam)
+    loadProgramsV3(currentGridId, viewMode !== "grids")
   }, [currentGridId, viewMode, loadProgramsV3])
 
   // 🔄 Rafraîchissement automatique des programmes toutes les 30 secondes
@@ -370,6 +393,12 @@ const AppModernV3: React.FC = () => {
     if (!currentGridId || viewMode === "grids") return
 
     const interval = setInterval(() => {
+      // Ne pas recharger si déjà chargé récemment (éviter les doublons)
+      const now = Date.now()
+      if (lastLoadedGridId.current === currentGridId && (now - lastLoadTime.current) < 5000) {
+        return // Ne pas recharger si déjà chargé il y a moins de 5 secondes
+      }
+      lastLoadTime.current = now
       loadProgramsV3(currentGridId, false) // Pas de toast lors du rechargement automatique
     }, 30000) // 30 secondes
 
@@ -428,24 +457,121 @@ const AppModernV3: React.FC = () => {
     [availableCategories, categoryStyles]
   )
 
-  // 🔍 Filtres appliqués
+  // 🔍 Filtres appliqués - Recherche améliorée
   const visibleIds = useMemo(() => {
     const searchTerm = filters.search.trim().toLowerCase()
     return new Set(
       programs
         .filter((p) => {
           if (!p?.id) return false
+          
+          // Filtres type et catégorie
           const matchesType =
             filters.type === "ALL" || p.typeDiffusion === filters.type
           const matchesCategory =
             filters.category === "ALL" || p.category === filters.category
           if (!matchesType || !matchesCategory) return false
+          
+          // Recherche améliorée
           if (!searchTerm) return true
-          return [p.title, p.description, p.category, p.typeDiffusion]
-            .filter(Boolean)
-            .some((field) =>
-              (field as string).toLowerCase().includes(searchTerm)
+          
+          // Recherche par tags spéciaux (Ramadan)
+          const description = p.description || ''
+          const flagsMatch = description.match(/\[RAMADAN_FLAGS\]([\s\S]*?)\[\/RAMADAN_FLAGS\]/)
+          let flags: any = null
+          if (flagsMatch) {
+            try {
+              flags = JSON.parse(flagsMatch[1])
+            } catch {
+              // Ignorer les erreurs de parsing
+            }
+          }
+          
+          if (searchTerm.includes('🌙') || searchTerm.includes('ramadan')) {
+            if (!flags || !flags.isRamadan) {
+              // Fallback: chercher dans le titre/description
+              if (!p.title.toLowerCase().includes('ramadan') && 
+                  !description.toLowerCase().includes('ramadan')) {
+                return false
+              }
+            }
+          }
+          
+          if (searchTerm.includes('🔴') || searchTerm.includes('critique')) {
+            if (flags) {
+              if (!flags.isCritical) return false
+            } else {
+              // Fallback: chercher dans le titre/description
+              const criticalTerms = ['iftar', 'tarawih', 'suhur', 'fajr', 'critique']
+              const hasCriticalTerm = criticalTerms.some(term =>
+                p.title.toLowerCase().includes(term) || 
+                description.toLowerCase().includes(term)
+              )
+              if (!hasCriticalTerm) return false
+            }
+          }
+          
+          if (searchTerm.includes('⭐') || searchTerm.includes('événement')) {
+            if (flags) {
+              if (!flags.isEvent) return false
+            } else {
+              // Fallback: chercher dans le titre/description
+              const eventTerms = ['plateau', 'direct', 'événement', 'spécial']
+              const hasEventTerm = eventTerms.some(term =>
+                p.title.toLowerCase().includes(term) || 
+                description.toLowerCase().includes(term)
+              )
+              if (!hasEventTerm) return false
+            }
+          }
+          
+          if (searchTerm.includes('💰') || searchTerm.includes('commercial')) {
+            if (flags) {
+              if (!flags.isCommercial) return false
+            } else {
+              // Fallback: chercher dans le titre/description
+              const commercialTerms = ['commercial', 'sponsor', 'publicité', 'pub']
+              const hasCommercialTerm = commercialTerms.some(term =>
+                p.title.toLowerCase().includes(term) || 
+                description.toLowerCase().includes(term)
+              )
+              if (!hasCommercialTerm) return false
+            }
+          }
+          
+          // Recherche par horaire (format "14:30" ou "14h30")
+          if (searchTerm.match(/^\d{1,2}[h:]\d{2}$/)) {
+            const timeStr = searchTerm.replace('h', ':')
+            const [searchH, searchM] = timeStr.split(':').map(Number)
+            const [progH, progM] = (p.start || '00:00').split(':').map(Number)
+            const searchMinutes = searchH * 60 + searchM
+            const progMinutes = progH * 60 + progM
+            // Recherche dans une plage de ±30 minutes
+            if (Math.abs(searchMinutes - progMinutes) > 30) return false
+          }
+          
+          // Recherche normale dans les champs
+          const cleanSearchTerm = searchTerm.replace(/[🌙🔴⭐💰]/g, '').trim()
+          if (!cleanSearchTerm) return true
+          
+          const searchFields = [
+            p.title,
+            p.description,
+            p.category,
+            p.typeDiffusion,
+            p.start,
+            p.end,
+          ]
+          
+          // Recherche par mots-clés (tous les mots doivent être présents)
+          const searchWords = cleanSearchTerm.split(/\s+/).filter(Boolean)
+          const allWordsMatch = searchWords.every(word =>
+            searchFields.some(field =>
+              field && (field as string).toLowerCase().includes(word)
             )
+          )
+          
+          return allWordsMatch
         })
         .map((p) => p.id)
     )
@@ -663,9 +789,37 @@ const AppModernV3: React.FC = () => {
               throw new Error('Champs requis manquants')
             }
             
-            const response = await axios.put(`${apiBase}/v3/programs/${p.id}`, cleanProgramData, {
-              headers: { Authorization: `Bearer ${token}` }
+            console.log('📤 Mise à jour programme - Données envoyées:', {
+              id: p.id,
+              ...cleanProgramData
             })
+            
+            const response = await axios.put(`${apiBase}/v3/programs/${p.id}`, cleanProgramData, {
+              headers: { Authorization: `Bearer ${token}` },
+              validateStatus: (status) => {
+                // Ne pas rejeter pour les codes 2xx, 4xx, 5xx - on veut voir toutes les réponses
+                return status >= 200 && status < 600
+              }
+            })
+            
+            console.log('📥 Réponse HTTP complète (mise à jour):', {
+              status: response.status,
+              statusText: response.statusText,
+              data: response.data
+            })
+            
+            // Si le statut n'est pas 2xx, c'est une erreur
+            if (response.status < 200 || response.status >= 300) {
+              console.error('❌ Erreur HTTP lors de la mise à jour:', response.status, response.data)
+              throw new Error(`Erreur HTTP ${response.status}: ${JSON.stringify(response.data)}`)
+            }
+            
+            console.log('✅ Réponse backend (mise à jour):', {
+              id: response.data.id,
+              title: response.data.title,
+              hasData: !!response.data
+            })
+            
             // Mettre à jour l'ID et les données avec la réponse du serveur
             p.id = response.data.id
             // Synchroniser tous les champs avec la réponse du serveur
@@ -1283,6 +1437,53 @@ const AppModernV3: React.FC = () => {
     toast.success("📄 Export JSON téléchargé")
   }
 
+  const handleExportEPG = async () => {
+    if (!currentGridId) {
+      toast.error("❌ Veuillez d'abord sélectionner une grille")
+      return
+    }
+
+    try {
+      const token = localStorage.getItem('token')
+      if (!token) {
+        toast.error("❌ Authentification requise")
+        return
+      }
+
+      const apiBase = getApiBaseURL()
+      const response = await axios.get(`${apiBase}/v3/grids/${currentGridId}/epg/download`, {
+        headers: { Authorization: `Bearer ${token}` },
+        responseType: 'blob',
+      })
+
+      // Créer un lien de téléchargement
+      const url = window.URL.createObjectURL(new Blob([response.data]))
+      const link = document.createElement('a')
+      link.href = url
+      
+      // Extraire le nom de fichier depuis les headers ou utiliser un nom par défaut
+      const contentDisposition = response.headers['content-disposition']
+      let filename = `epg-${currentGridId}-${new Date().toISOString().split('T')[0]}.json`
+      if (contentDisposition) {
+        const filenameMatch = contentDisposition.match(/filename="(.+)"/)
+        if (filenameMatch) {
+          filename = filenameMatch[1]
+        }
+      }
+      
+      link.setAttribute('download', filename)
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.URL.revokeObjectURL(url)
+
+      toast.success("📺 EPG (vMix) téléchargé")
+    } catch (error: any) {
+      console.error('Erreur export EPG:', error)
+      toast.error(`❌ Erreur export EPG: ${error.response?.data?.error || error.message}`)
+    }
+  }
+
   const handleImportJSON = async () => {
     // Vérifier qu'une grille est sélectionnée
     if (!currentGridId) {
@@ -1614,6 +1815,32 @@ const AppModernV3: React.FC = () => {
 
   if (!user) return <Login />
 
+  // Mode Régie ON AIR - Vue dédiée en lecture seule
+  if (uiMode === 'REGIE') {
+    return (
+      <RegieOnAirView 
+        programs={programs} 
+        currentDay={selectedDay || undefined}
+      />
+    )
+  }
+
+  // Mobile/Tablette : Utiliser le wrapper dédié
+  if (device.isMobile || (device.isTablet && device.orientation === 'portrait')) {
+    return (
+      <MobileAppWrapper
+        programs={programs}
+        currentDay={selectedDay || DAYS[0]}
+        currentGridId={currentGridId || undefined}
+        onProgramTap={(program) => {
+          setEditing(program)
+          setShowForm(true)
+        }}
+        alerts={[]} // TODO: Intégrer les alertes réelles
+      />
+    )
+  }
+
   return (
     <div className="min-h-screen transition-colors duration-300" style={{ background: 'var(--bg)' }}>
       <Header
@@ -1628,6 +1855,7 @@ const AppModernV3: React.FC = () => {
         onExportDayPDF={handleExportDayPDF}
         onExportCSV={handleExportCSV}
         onExportJSON={handleExportJSON}
+        onExportEPG={handleExportEPG}
         onImportJSON={handleImportJSON}
         selectedDay={selectedDay}
         viewMode={viewMode}
@@ -1680,6 +1908,17 @@ const AppModernV3: React.FC = () => {
                   <span className="hidden sm:inline">Semaine</span>
                   <span className="sm:hidden">Sem.</span>
                 </Button>
+                {viewMode === "week" && (
+                  <Button
+                    onClick={() => setShowRamadanTemplateSelector(true)}
+                    className="bg-purple-600 hover:bg-purple-700 text-white whitespace-nowrap font-semibold text-sm sm:text-base px-4 py-2"
+                    leftIcon={<Moon className="w-4 h-4 sm:w-5 sm:h-5" />}
+                    title="Templates"
+                  >
+                    <span className="hidden sm:inline">🌙 Templates</span>
+                    <span className="sm:hidden">🌙</span>
+                  </Button>
+                )}
                 <Button
                   variant={viewMode === "day" ? "primary" : "ghost"}
                   size="md"
@@ -1720,6 +1959,18 @@ const AppModernV3: React.FC = () => {
                   <span className="hidden sm:inline">Rapport</span>
                   <span className="sm:hidden">Rapport</span>
                 </Button>
+                {(userRole === "ADMIN" || userRole === "DIRECTION") && (
+                  <Button
+                    variant={viewMode === "audit" ? "primary" : "ghost"}
+                    size="md"
+                    onClick={() => setViewMode("audit")}
+                    leftIcon={<History className="w-4 h-4 sm:w-5 sm:h-5" />}
+                    className="whitespace-nowrap font-semibold text-sm sm:text-base px-4 py-2"
+                  >
+                    <span className="hidden sm:inline">Historique</span>
+                    <span className="sm:hidden">Hist.</span>
+                  </Button>
+                )}
                 {userRole === "ADMIN" && (
                   <Button
                     variant={viewMode === "settings" ? "primary" : "ghost"}
@@ -1764,7 +2015,10 @@ const AppModernV3: React.FC = () => {
         />
       )}
 
-      <main className="container mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 lg:py-10 space-y-6 sm:space-y-8 animate-fade-in">
+      <main className={cn(
+        "py-6 sm:py-8 lg:py-10 space-y-6 sm:space-y-8 animate-fade-in",
+        viewMode === "week" ? "w-full px-0" : viewMode === "day" ? "container mx-auto px-4 sm:px-6 lg:px-8 flex flex-col h-[calc(100vh-200px)]" : "container mx-auto px-4 sm:px-6 lg:px-8"
+      )}>
         {viewMode === "grids" ? (
           <GridSelector
             onSelectGrid={(gridId) => {
@@ -1777,6 +2031,16 @@ const AppModernV3: React.FC = () => {
           />
         ) : viewMode === "week" ? (
           <div className="animate-scale-in">
+            {showRamadanTemplateSelector && currentGridId && (
+              <RamadanTemplateSelector
+                gridId={currentGridId}
+                onTemplateApplied={() => {
+                  setShowRamadanTemplateSelector(false)
+                  loadProgramsV3(currentGridId, true)
+                }}
+                onClose={() => setShowRamadanTemplateSelector(false)}
+              />
+            )}
             <WeekAgendaModern
               programs={programs}
               weekDays={DAYS}
@@ -1804,8 +2068,8 @@ const AppModernV3: React.FC = () => {
             />
           </div>
         ) : viewMode === "day" ? (
-          <div className="animate-scale-in space-y-4">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-4">
+          <div className="animate-scale-in flex flex-col h-full min-h-0">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-4 flex-shrink-0">
               <div className="flex items-center gap-3 flex-wrap">
                 <h2 className="text-2xl font-bold text-[var(--text-primary)]">
                   Grille du {selectedDay}
@@ -1856,26 +2120,30 @@ const AppModernV3: React.FC = () => {
                 size="md"
                 onClick={handleExportDayPDF}
                 leftIcon={<FileText className="w-4 h-4" />}
-                className="font-semibold"
+                className="font-semibold flex-shrink-0"
               >
                 <span className="hidden sm:inline">Exporter PDF {selectedDay}</span>
                 <span className="sm:hidden">PDF {selectedDay}</span>
               </Button>
             </div>
-            <DayView
-              day={selectedDay}
-              programs={programs}
-              onEdit={(p: any) => {
-                setEditing(p as Program)
-                setShowForm(true)
-              }}
-              onDelete={(id: string) => remove(id)}
-              onDuplicate={(id: string) => duplicateProgram(id)}
-              visibleIds={visibleIds}
-              freeInfo={freeInfo[selectedDay]}
-              conflicts={conflicts.byDay?.[selectedDay]}
-              categoryStyles={categoryStyles}
-            />
+            <div className="flex-1 overflow-y-auto overflow-x-hidden min-h-0 pr-2">
+              <div className="space-y-4 pb-4">
+                <DayView
+                  day={selectedDay}
+                  programs={programs}
+                  onEdit={(p: any) => {
+                    setEditing(p as Program)
+                    setShowForm(true)
+                  }}
+                  onDelete={(id: string) => remove(id)}
+                  onDuplicate={(id: string) => duplicateProgram(id)}
+                  visibleIds={visibleIds}
+                  freeInfo={freeInfo[selectedDay]}
+                  conflicts={conflicts.byDay?.[selectedDay]}
+                  categoryStyles={categoryStyles}
+                />
+              </div>
+            </div>
           </div>
         ) : viewMode === "dashboard" ? (
           <div className="animate-scale-in">
@@ -1908,6 +2176,11 @@ const AppModernV3: React.FC = () => {
           <BroadcastReportView gridId={currentGridId} />
         ) : viewMode === "settings" ? (
           <SettingsTelegram />
+        ) : viewMode === "audit" && currentGridId ? (
+          <AuditHistoryView 
+            currentGridId={currentGridId}
+            programs={programs.map(p => ({ id: p.id, title: p.title }))}
+          />
         ) : null}
       </main>
 

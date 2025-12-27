@@ -91,7 +91,14 @@ export declare function getUserAuditLogs(userId: string, limit?: number): Promis
 /**
  * Récupère les logs d'audit récents
  */
-export declare function getRecentAuditLogs(limit?: number, entityType?: string): Promise<{
+export declare function getRecentAuditLogs(limit?: number, entityType?: string): Promise<({
+    user: {
+        id: string;
+        email: string;
+        displayName: string | null;
+        role: import(".prisma/client").$Enums.Role;
+    } | null;
+} & {
     id: string;
     createdAt: Date;
     action: string;
@@ -104,5 +111,5 @@ export declare function getRecentAuditLogs(limit?: number, entityType?: string):
     ipAddress: string | null;
     userAgent: string | null;
     metadata: import("@prisma/client/runtime/library").JsonValue | null;
-}[]>;
+})[]>;
 //# sourceMappingURL=audit.d.ts.map

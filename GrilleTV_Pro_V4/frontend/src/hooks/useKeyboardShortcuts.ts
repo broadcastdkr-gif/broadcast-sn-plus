@@ -10,6 +10,10 @@ export interface KeyboardShortcuts {
   onNextDay?: () => void
   onPrevDay?: () => void
   onClose?: () => void
+  onRefresh?: () => void
+  onAudit?: () => void
+  onDashboard?: () => void
+  onRegie?: () => void
 }
 
 export function useKeyboardShortcuts(shortcuts: KeyboardShortcuts) {
@@ -62,6 +66,35 @@ export function useKeyboardShortcuts(shortcuts: KeyboardShortcuts) {
             e.preventDefault()
             shortcuts.onToggleView?.()
             break
+          case 'r':
+            if (e.shiftKey) {
+              e.preventDefault()
+              shortcuts.onRefresh?.()
+            }
+            break
+          case 'a':
+            if (e.shiftKey) {
+              e.preventDefault()
+              shortcuts.onAudit?.()
+            }
+            break
+          case 'd':
+            if (e.shiftKey) {
+              e.preventDefault()
+              shortcuts.onDashboard?.()
+            }
+            break
+        }
+        return
+      }
+
+      // Raccourcis avec Ctrl/Cmd + Shift
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey) {
+        switch (e.key.toLowerCase()) {
+          case 'r':
+            e.preventDefault()
+            shortcuts.onRegie?.()
+            break
         }
         return
       }
@@ -100,9 +133,14 @@ export function useKeyboardHelp() {
     { key: 'Ctrl/Cmd + S', description: 'Sauvegarder dans le cloud' },
     { key: 'Ctrl/Cmd + B', description: 'Basculer thème clair/sombre' },
     { key: 'Ctrl/Cmd + V', description: 'Basculer vue jour/semaine' },
+    { key: 'Ctrl/Cmd + Shift + R', description: 'Basculer Mode Régie' },
+    { key: 'Ctrl/Cmd + Shift + A', description: 'Ouvrir Historique Audit' },
+    { key: 'Ctrl/Cmd + Shift + D', description: 'Ouvrir Dashboard' },
+    { key: 'Ctrl/Cmd + Shift + R', description: 'Actualiser les données' },
     { key: 'Shift + →', description: 'Jour suivant' },
     { key: 'Shift + ←', description: 'Jour précédent' },
     { key: 'Escape', description: 'Fermer modale/recherche' },
+    { key: 'F11', description: 'Plein écran (Mode Régie)' },
   ]
 
   return shortcuts

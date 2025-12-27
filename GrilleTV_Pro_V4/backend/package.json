@@ -29,6 +29,8 @@
     "@prisma/client": "^5.7.1",
     "@types/bcryptjs": "^2.4.6",
     "@types/nanoid": "^2.1.0",
+    "@types/node-cron": "^3.0.11",
+    "@types/nodemailer": "^7.0.4",
     "axios": "^1.6.5",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.5",
@@ -39,7 +41,9 @@
     "helmet": "^7.1.0",
     "jsonwebtoken": "^9.0.2",
     "morgan": "^1.10.0",
-    "nanoid": "^5.1.6"
+    "nanoid": "^5.1.6",
+    "node-cron": "^4.2.1",
+    "nodemailer": "^7.0.12"
   },
   "devDependencies": {
     "@types/bcrypt": "^5.0.2",

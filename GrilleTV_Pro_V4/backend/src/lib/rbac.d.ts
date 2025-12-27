@@ -4,8 +4,13 @@
  * Système de permissions basé sur le modèle Role/Permission/RolePermission
  * Permet des permissions fines par ressource et action
  */
+import { Role } from '@prisma/client';
 import type { Request, Response, NextFunction } from 'express';
 export interface PermissionCheck {
+    resource: string;
+    action: string;
+}
+export interface Permission {
     resource: string;
     action: string;
 }

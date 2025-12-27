@@ -8,14 +8,18 @@
  */
 import { OpStatus } from '@prisma/client';
 // Mapping entre les statuts Prisma et les statuts frontend
-// Prisma : DRAFT, READY, AIRED, CANCELLED
-// Frontend : PLANNED, CONFIRMED, IN_PRODUCTION, READY, ON_AIR, DONE, CANCELED
+// Prisma : DRAFT, READY, AIRED, CANCELLED, DELAYED, OVERRUN, SKIPPED, MANUAL_OVERRIDE
+// Frontend : PLANNED, CONFIRMED, IN_PRODUCTION, READY, ON_AIR, DONE, CANCELED, DELAYED, OVERRUN, SKIPPED, MANUAL_OVERRIDE
 export function mapOpStatusToFrontend(status) {
     const mapping = {
         'DRAFT': 'PLANNED',
         'READY': 'READY',
         'AIRED': 'ON_AIR', // AIRED = ON_AIR en frontend
-        'CANCELLED': 'CANCELED'
+        'CANCELLED': 'CANCELED',
+        'DELAYED': 'DELAYED',
+        'OVERRUN': 'OVERRUN',
+        'SKIPPED': 'SKIPPED',
+        'MANUAL_OVERRIDE': 'MANUAL_OVERRIDE'
     };
     return mapping[status] || 'PLANNED';
 }
@@ -27,6 +31,14 @@ export function mapOpStatusFromFrontend(status) {
         return 'AIRED';
     if (upper === 'CANCELLED' || upper === 'CANCELED')
         return 'CANCELLED';
+    if (upper === 'DELAYED')
+        return 'DELAYED';
+    if (upper === 'OVERRUN')
+        return 'OVERRUN';
+    if (upper === 'SKIPPED')
+        return 'SKIPPED';
+    if (upper === 'MANUAL_OVERRIDE' || upper === 'MANUAL_OVERRIDE')
+        return 'MANUAL_OVERRIDE';
     return 'DRAFT';
 }
 /**

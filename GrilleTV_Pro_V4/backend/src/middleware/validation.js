@@ -4,7 +4,7 @@
  * Utilise express-validator pour valider et nettoyer les entrées utilisateur
  */
 import { body, param, query, validationResult } from 'express-validator';
-import { ValidationError } from '../lib/errors';
+import { ValidationError } from '../lib/errors.js';
 /**
  * Middleware pour gérer les erreurs de validation
  */
@@ -16,8 +16,15 @@ export function handleValidationErrors(req, res, next) {
             message: err.msg,
             value: err.type === 'field' ? err.value : undefined
         }));
+        console.error('[VALIDATION] ❌ Erreurs de validation détectées:', JSON.stringify({
+            path: req.path,
+            method: req.method,
+            errors: errorMessages,
+            body: req.body
+        }));
         throw new ValidationError('Erreurs de validation', errorMessages);
     }
+    console.error('[VALIDATION] ✅ Validation réussie pour:', req.method, req.path);
     next();
 }
 // ============================================
